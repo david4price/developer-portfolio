@@ -1,0 +1,33 @@
+{{- if .Values.kubeletMetrics.enabled }}
+# P9-07: the one cluster-scoped grant in the monitoring namespace's charts. Prometheus finds the
+# node (list/watch nodes) and reads the kubelet's metrics endpoints (nodes/metrics). Nothing
+# else: no nodes/proxy (exec, logs), no other resource. pnpm helm:check compares it exactly.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: monitoring-kubelet-metrics-reader
+  labels:
+    {{- include "monitoring.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ['']
+    resources: [nodes]
+    verbs: [list, watch]
+  - apiGroups: ['']
+    resources: [nodes/metrics]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: monitoring-kubelet-metrics-reader
+  labels:
+    {{- include "monitoring.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: monitoring-kubelet-metrics-reader
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Values.readers.serviceAccounts.prometheus }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}
