@@ -311,9 +311,10 @@ P7-05 (TypeScript 7) is on the [watch list](#watch-list). Ready for new projects
 1. **P9-06** 🔒 Alerts: live and drilled (2026-11-26); ticks after a quiet week (2026-12-03).
    **P9-07** (_Needs:_ P9-06) follows, after the quiet week.
    - **Measurement source** (owner's choice, 2026-11-26): the kubelet's `/metrics/resource`,
-     through one narrow ClusterRole (`nodes/metrics`), which amends ADR 0004's no-ClusterRole
-     rule. It's built on the local `feat/p9-07-kubelet-metrics`, with review fixes still to do.
-     Volume sizes come from `du` on the host.
+     through one narrow ClusterRole (`nodes/metrics`, ADR 0004 amended), on
+     `feat/p9-07-kubelet-metrics`. The week of memory and CPU readings starts once it's live.
+     Volume sizes come from `du` on the host at the start and end, because `local-path` volumes
+     report the node's filesystem.
    - **Load test:** P7-02's load stayed far below every alert threshold, but any page or OOM kill
      during the quiet week would void it, so the k6 run waits too.
    - **Stop test:** stopping Prometheus fires API down as well as Monitoring broken (API down
@@ -326,9 +327,8 @@ P7-05 (TypeScript 7) is on the [watch list](#watch-list). Ready for new projects
    **P5-11** only if P5-10 shows keyword search missing paraphrased questions.
 4. [Watch list](#watch-list): **P7-05** (TypeScript 7) once typescript-eslint supports it.
 
-**Branch in progress:** `docs/p9-03-p9-05-done` (ticks P9-03 and P9-05). PRs #65 to #83 are
-merged; P9-06's quiet week runs to 2026-12-03. A local, unpushed `feat/p9-07-kubelet-metrics`
-holds P9-07's measurement source, with its review findings still to fix.
+**Branch in progress:** `feat/p9-07-kubelet-metrics` (container memory and CPU from the kubelet, for
+P9-07's week of measurements). PRs #65 to #84 are merged; P9-06's quiet week runs to 2026-12-03.
 A local, unpushed `feat/p5-10-retrieval-eval` holds a parked draft of P5-10's measurement (43
 questions and a test harness), for when real content exists.
 Open every PR against `main`.

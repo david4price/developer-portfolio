@@ -145,6 +145,15 @@ spec:
       ports:
         - protocol: TCP
           port: {{ $ports.alloy }}
+    {{- if $.Values.kubeletMetrics.enabled }}
+    # P9-07: the kubelet on the node (its metrics endpoints; the RBAC allows nothing else).
+    - to:
+        - ipBlock:
+            cidr: {{ $np.apiServerEgress.cidr }}
+      ports:
+        - protocol: TCP
+          port: {{ $ports.kubelet }}
+    {{- end }}
 ---
 # kube-state-metrics: scraped by Prometheus; reads the API server.
 apiVersion: networking.k8s.io/v1

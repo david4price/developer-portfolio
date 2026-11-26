@@ -139,8 +139,15 @@ check ([roadmap](../implementation-roadmap.md#phase-9-observability-69)).
   on the metrics port. Each replica is scraped on its own, so the HPA's 1–3 pods add up
   correctly with `sum()`.
 - **kube-state-metrics:** limited to `portfolio` and `monitoring`. It covers restarts,
-  `OOMKilled`, failed Jobs (the nightly backup), and Deployment replicas. The kubelet's cAdvisor
-  metrics are left out: reading them needs `nodes/proxy`, which also allows `exec`.
+  `OOMKilled`, failed Jobs (the nightly backup), and Deployment replicas.
+- **Container usage (P9-07):** Prometheus scrapes the kubelet's `/metrics/resource` for
+  per-container memory working set and CPU, kept only for `portfolio` and `monitoring`.
+  - **Access:** it verifies the kubelet's certificate, signed by the cluster CA and valid for
+    the node IP, and authenticates with its own token. That token needs one ClusterRole:
+    `list`/`watch` on nodes and `get` on `nodes/metrics`. The kubelet's cAdvisor endpoint and
+    `nodes/proxy` stay off-limits, since `nodes/proxy` also allows `exec` and logs.
+  - **No volume stats:** the kubelet's per-PVC stats report the node's whole filesystem for
+    `local-path` volumes, so they aren't scraped. Volume sizes are measured on the host.
 - **Storage:** Prometheus server only (no Alertmanager, Pushgateway, or node-exporter), with
   `--storage.tsdb.retention.time=30d` and `retention.size=4GB` on a 5 GiB volume. That's
   roughly 300 series at a 30 s interval.
@@ -150,8 +157,13 @@ check ([roadmap](../implementation-roadmap.md#phase-9-observability-69)).
 
 ## Least privilege
 
-- **No ClusterRoles.** The portfolio chart gains `monitoring.readers` (off by default, P9-03 and
-  P9-04). It renders a log reader Role in `portfolio` (`get`/`list`/`watch` on pods, `get` on
+- **One ClusterRole (P9-07):** `monitoring-kubelet-metrics-reader`, bound to Prometheus alone:
+  `list`/`watch` on nodes and `get` on `nodes/metrics`, nothing else. The `monitoring` AppProject
+  allows exactly ClusterRole and ClusterRoleBinding cluster-wide, and `pnpm helm:check` fails any
+  other cluster-wide RBAC, from any chart. Prometheus's egress reaches the kubelet port (10250) on
+  the node's range.
+- **Namespace Roles everywhere else.** The portfolio chart gains `monitoring.readers` (off by
+  default, P9-03 and P9-04). It renders a log reader Role in `portfolio` (`get`/`list`/`watch` on pods, `get` on
   `pods/log`) for Alloy, pod discovery (`list`/`watch` on pods) for Prometheus, and a state
   reader (`list`/`watch` on the kinds it reports) for kube-state-metrics. The upstream charts
   render no RBAC, so the `portfolio` AppProject still owns everything in its namespace.
