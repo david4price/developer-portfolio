@@ -426,7 +426,7 @@
               "datasourceUid": "prometheus",
               "model": {
                 "refId": "A",
-                "expr": "(1 - min(up{job=~\"loki|alloy|kube-state-metrics|kubelet-resource\"})) + (sum(rate(loki_distributor_lines_received_total[15m])) == bool 0) + ((sum(prometheus_tsdb_storage_blocks_bytes) + sum(prometheus_tsdb_head_chunks_storage_size_bytes) + sum(prometheus_tsdb_wal_storage_size_bytes)) > bool 4831838208)",
+                "expr": "(1 - min(up{job=~\"loki|alloy|kube-state-metrics|kubelet-resource\"})) + (count(count by (job) (up{job=~\"loki|alloy|kube-state-metrics|kubelet-resource\"})) < bool 4) + (sum(rate(loki_distributor_lines_received_total[15m])) == bool 0) + ((sum(prometheus_tsdb_storage_blocks_bytes) + sum(prometheus_tsdb_head_chunks_storage_size_bytes) + sum(prometheus_tsdb_wal_storage_size_bytes)) > bool 4831838208)",
                 "instant": true,
                 "range": false,
                 "intervalMs": 60000,
@@ -465,7 +465,7 @@
           },
           "annotations": {
             "summary": "The monitoring stack itself is failing.",
-            "description": "Loki, Alloy, kube-state-metrics, or the kubelet metrics target is down, Loki has received no log lines for 15 minutes, or Prometheus's storage is above 4.5 GiB (90% of its 5 GiB volume, beyond the 4 GiB its retention allows).",
+            "description": "Loki, Alloy, kube-state-metrics, or the kubelet metrics target is down or missing (no target found), Loki has received no log lines for 15 minutes, or Prometheus's storage is above 4.5 GiB (90% of its 5 GiB volume, beyond the 4 GiB its retention allows).",
             "runbook_url": "https://github.com/david4price/developer-portfolio/blob/main/docs/operations/runbooks.md#alert-monitoring-broken",
             "dashboard": "/d/portfolio-workloads"
           }
