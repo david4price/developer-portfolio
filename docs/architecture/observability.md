@@ -247,12 +247,26 @@ dashboards are validated on the tailnet; following a 5xx to its log lines is pro
   - **Alert rules:** `infrastructure/helm/monitoring/alerts/*.json`, in a "Portfolio alerts"
     folder ([Alerts](#alerts)).
 - **Dashboards** (the local stack mounts the same files):
+  - **Portfolio health (Proposed until live):** one screen of green, orange, and red tiles: API
+    and dependencies up, 5xx share and p95 over the hour (visitor requests), visitor requests,
+    time since the last backup (or "last run failed"), restarts, the container closest to its
+    memory limit, pods not ready for 5 minutes, monitoring targets down, and logs flowing. Below
+    them, the last 24 hours of traffic and memory, and the firing alerts.
+  - **Portfolio traffic (Proposed until live):** visitor requests to the API (health probes
+    excluded) over 7 days. It has the 24-hour volume with its 4xx and 5xx shares and abandoned
+    requests, requests per hour by route and by status, p95 by route, errors by code, and a
+    routes table with requests, errors, and p95. Page views of the static site happen at
+    Cloudflare and aren't here.
   - **Portfolio API:** requests, the 5xx share, p95 overall and by route, errors by code, client
     disconnects, readiness per dependency, and the server errors' log lines.
-  - **Chat and AI:** inference time and outcomes, the wait queue and its p95, capacity
-    rejections, and screening refusals.
+  - **Chat and AI:** usage first (sessions started, messages answered and refused, AI answer
+    time, chat requests by route and status, and why messages were refused, by error code).
+    Then inference time and outcomes, the wait queue and its p95, capacity rejections, and
+    screening refusals.
   - **Workloads:** restarts, OOM kills, available against desired replicas, the HPA, time since
-    the last successful backup, failed Jobs, and Prometheus's storage.
+    the last successful backup, failed Jobs, Prometheus's storage, memory and CPU against limits
+    and requests, and a 7-day table of each container's peak memory and CPU next to its
+    requests and limits (the basis for sizing them in P9-07).
   - **Logs:** errors and warnings by app, and log lines filtered by namespace, app, request id,
     and a regex.
 - **From a 5xx to its log lines:** the Loki data source turns every `requestId` in a log line
