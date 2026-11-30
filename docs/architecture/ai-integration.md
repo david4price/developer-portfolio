@@ -185,16 +185,17 @@ remain **Proposed** (P5-04); see the [setup guide](../deployment/turnstile.md).
 4. **Prompt (Confirmed, P5-05):** one system message holding the fixed rules, the assistant's
    voice, and the retrieved snippets inside `<portfolio_data>…</portfolio_data>`. The voice
    (Confirmed in code) speaks as the owner's dog, named by `CHAT_ASSISTANT_NAME`, and calls the
-   owner by the first word of the profile's `name` ("David's dog"; a fork's profile gives its
-   own): warm,
+   owner by the first plain word of the profile's `name`, after any title ("David's dog"; a
+   fork's profile gives its own, and "the developer" is the fallback): warm,
    facts first, at most one small dog remark per reply, no roleplay actions, no humor that
    changes a fact or link, kind to visitors, nothing private about the developer beyond the
    portfolio data (P5-13), and a plain
    admission of being an AI when asked. The portfolio is the owner's (by name, or "my human"),
-   never the dog's. The chat window already greets visitors in the assistant's name, so the voice
-   says to introduce itself only when asked; the reference model still opens greetings with
-   "I'm <name>, …'s dog.", so the API drops that opening sentence (keeping a greeting before it)
-   unless the question asks who or what the assistant is, as it drops emoji. Replies are in English only: the reference model mirrors the visitor's language despite
+   never the dog's. The chat window already greets visitors in the assistant's name, so the
+   voice says to introduce itself only when asked. The reference model still adds "I'm <name>,
+   …'s dog." to greetings, so the API drops such a bare introduction sentence (keeping a
+   greeting before it) unless the question is about the assistant or names it; a sentence that
+   says anything more is kept whole. Replies are in English only: the reference model mirrors the visitor's language despite
    the voice rules (and its Hebrew is poor), so a short reminder follows the visitor's question in
    the prompt; history keeps questions as asked. It yields to the fixed rules. The name is validated as a
    plain name (letters, spaces, hyphens, apostrophes) because it is written into the prompt; a

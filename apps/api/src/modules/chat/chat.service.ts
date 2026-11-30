@@ -12,7 +12,6 @@ import {
   type AiProvider,
   AiUnavailableError,
 } from '../ai/ai-provider.js';
-import { profile } from '@portfolio/project-registry';
 import { DEFAULT_AI_TIMEOUT_MS } from '../ai/openai-compatible.provider.js';
 import {
   CHAT_SESSION_STORE,
@@ -21,7 +20,7 @@ import {
   type ChatTurn,
 } from './chat-session.store.js';
 import { newSessionId } from './chat-cookie.js';
-import { buildPrompt, ownerFirstName, RETRIEVAL_LIMIT, retrievalQuery } from './chat-prompt.js';
+import { buildPrompt, CHAT_OWNER_NAME, RETRIEVAL_LIMIT, retrievalQuery } from './chat-prompt.js';
 import { KNOWLEDGE_BASE, type KnowledgeBase } from './knowledge-base.js';
 import {
   AI_CONCURRENCY,
@@ -47,9 +46,6 @@ import {
   type ChallengeVerdict,
   type SessionChallenge,
 } from './session-challenge.js';
-
-/** What the assistant calls the portfolio's owner: their first name, from the profile. */
-const OWNER_FIRST_NAME = ownerFirstName(profile.name);
 
 /** Conversations live for 24 hours (security.md). */
 export const CHAT_SESSION_TTL_SECONDS = 24 * 60 * 60;
@@ -158,6 +154,7 @@ export class ChatService {
     @Inject(CHALLENGE_REPLAY_STORE) private readonly challengeReplay: ChallengeReplayStore,
     @Inject(API_CONFIG) config: ApiConfig,
     private readonly metrics: ApiMetrics,
+    @Inject(CHAT_OWNER_NAME) private readonly owner: string,
   ) {
     this.limits = config.chat;
     // Screening has two budgets: waiting for the classifier, then scoring (P7-08).
@@ -278,7 +275,7 @@ export class ChatService {
         session.history,
         question,
         this.limits.assistantName,
-        OWNER_FIRST_NAME,
+        this.owner,
       );
       const { reply, links } = this.screenReply(
         requestId,
@@ -303,14 +300,15 @@ export class ChatService {
   }
 
   /**
-   * Markers become validated links, then emoji are removed (the voice rules forbid them, but
-   * small models add them anyway), from link titles too, and so is an opening self-introduction
-   * the visitor didn't ask for (the chat window already greets them in the assistant's name). Both steps change text, which can join
-   * markup that wasn't there (`<🐶portfolio_data>`, `<[[x:y]]/portfolio_data>`) or split markup
-   * that was, so the guard screens the raw reply and the final form that is sent and stored.
-   * Withheld or empty replies become `FALLBACK_REPLY`, without links. A reply that explains how
-   * something works without the note's marker still links the note it drew on, and one about the
-   * owner the profile page (`sourceFor`).
+   * An opening self-introduction the visitor didn't ask for is dropped first (the chat window
+   * already greets them in the assistant's name), so no link outlives its text. Then markers
+   * become validated links and emoji are removed (the voice rules forbid them, but small models
+   * add them anyway), from link titles too. Each step changes text, which can join markup that
+   * wasn't there (`<🐶portfolio_data>`, `<[[x:y]]/portfolio_data>`) or split markup that was, so
+   * the guard screens the raw reply and the final form that is sent and stored. Withheld or
+   * empty replies become `FALLBACK_REPLY`, without links. A reply that explains how something
+   * works without the note's marker still links the note it drew on, and one about the owner
+   * the profile page (`sourceFor`).
    */
   private screenReply(
     requestId: string,
@@ -318,12 +316,9 @@ export class ChatService {
     question: string,
     raw: string,
   ): ChatMessageResponse {
-    const resolved = resolveNavigationLinks(raw, this.knowledge);
-    const reply = withoutIntroduction(
-      withoutEmoji(resolved.reply),
-      this.limits.assistantName,
-      question,
-    );
+    const introduced = withoutIntroduction(raw, this.limits.assistantName, question);
+    const resolved = resolveNavigationLinks(introduced, this.knowledge);
+    const reply = withoutEmoji(resolved.reply);
     const rejection =
       this.guard.screenReply(raw) ?? (reply === raw ? undefined : this.guard.screenReply(reply));
     if (rejection !== undefined) {

@@ -13,6 +13,7 @@ import {
 } from '../../src/modules/ai/ai-provider.js';
 import { CHAT_SESSION_STORE } from '../../src/modules/chat/chat-session.store.js';
 import { ChatController } from '../../src/modules/chat/chat.controller.js';
+import { CHAT_OWNER_NAME } from '../../src/modules/chat/chat-prompt.js';
 import { ChatService } from '../../src/modules/chat/chat.service.js';
 import { HeuristicMessageGuard } from '../../src/modules/chat/heuristic-message-guard.js';
 import { KNOWLEDGE_BASE } from '../../src/modules/chat/knowledge-base.js';
@@ -284,6 +285,7 @@ describe('chat capacity (Redis)', { skip: !redisUrl && 'REDIS_URL is not set' },
             }),
           },
           { provide: API_CONFIG, useValue: { chat: limits } as unknown as ApiConfig },
+          { provide: CHAT_OWNER_NAME, useValue: 'Ada' },
         ],
       });
     });
