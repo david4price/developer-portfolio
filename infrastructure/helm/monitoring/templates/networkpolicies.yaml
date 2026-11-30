@@ -145,6 +145,16 @@ spec:
       ports:
         - protocol: TCP
           port: {{ $ports.alloy }}
+    {{- if $.Values.kubeletMetrics.enabled }}
+    # P9-07: the kubelet's port across the node's range (RBAC limits what this cluster's kubelet
+    # serves; any other host in the range listening on 10250 is reachable too).
+    - to:
+        - ipBlock:
+            cidr: {{ $np.apiServerEgress.cidr }}
+      ports:
+        - protocol: TCP
+          port: {{ $ports.kubelet }}
+    {{- end }}
 ---
 # kube-state-metrics: scraped by Prometheus; reads the API server.
 apiVersion: networking.k8s.io/v1

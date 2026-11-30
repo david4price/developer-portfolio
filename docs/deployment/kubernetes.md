@@ -588,6 +588,19 @@ Argo CD keeps each in sync with `main`.
        - **Counting:** `grafana_alerting_notifications_total` on Grafana's `/metrics` counts the
          sends; a failed send shows in `grafana_alerting_notifications_failed_total`.
 
+6. **Container usage (P9-07).**
+   - **Order:** re-apply the `monitoring` AppProject before Argo CD syncs this, because it now
+     allows the kubelet metrics reader's ClusterRole and binding:
+     `kubectl apply -f infrastructure/argocd/monitoring-project.yaml`. Then the `monitoring`
+     Application creates them, and Prometheus's reloader picks up the `kubelet-resource` job.
+   - **Validate:**
+     - The `kubelet-resource` target is up.
+     - `container_memory_working_set_bytes` has series for `portfolio` and `monitoring` only.
+     - Prometheus's account answers `yes` to `kubectl auth can-i get nodes --subresource=metrics`
+       and `no` to `get nodes --subresource=proxy` (with `--as=system:serviceaccount:monitoring:prometheus-server`).
+     - The Workloads dashboard's usage row shows memory against limits and CPU against
+       requests.
+
 **Rollback:**
 
 - `kubectl -n argocd delete application <name>` stops management and leaves the workloads (no
