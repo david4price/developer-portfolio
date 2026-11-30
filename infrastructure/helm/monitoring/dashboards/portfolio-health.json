@@ -113,7 +113,7 @@
         },
         "colorMode": "background",
         "graphMode": "none",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "justifyMode": "center"
       }
     },
@@ -189,7 +189,7 @@
         },
         "colorMode": "background",
         "graphMode": "none",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "justifyMode": "center"
       }
     },
@@ -265,7 +265,7 @@
         },
         "colorMode": "background",
         "graphMode": "none",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "justifyMode": "center"
       }
     },
@@ -273,7 +273,7 @@
       "id": 5,
       "type": "stat",
       "title": "5xx share (1h)",
-      "description": "Server errors among visitor requests (health probes excluded) over the last hour.",
+      "description": "Server errors among visitor requests (health probes excluded) over the last hour. Like the server errors alert it needs at least 20 requests; with fewer it shows 0.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -286,7 +286,7 @@
       },
       "targets": [
         {
-          "expr": "(sum(increase(http_request_duration_seconds_count{job=\"portfolio-api\", route!~\"/api/v1/health.*\", status_class=\"5xx\"}[1h])) or vector(0)) / clamp_min(sum(increase(http_request_duration_seconds_count{job=\"portfolio-api\", route!~\"/api/v1/health.*\"}[1h])), 1)",
+          "expr": "(((sum(increase(http_request_duration_seconds_count{job=\"portfolio-api\", route!~\"/api/v1/health.*\", status_class=\"5xx\"}[1h])) or vector(0)) / sum(increase(http_request_duration_seconds_count{job=\"portfolio-api\", route!~\"/api/v1/health.*\"}[1h]))) and on () (sum(increase(http_request_duration_seconds_count{job=\"portfolio-api\", route!~\"/api/v1/health.*\"}[1h])) >= 20)) or vector(0)",
           "range": false,
           "instant": true,
           "refId": "A",
@@ -332,7 +332,7 @@
         },
         "colorMode": "background",
         "graphMode": "none",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "justifyMode": "center"
       }
     },
@@ -353,7 +353,7 @@
       },
       "targets": [
         {
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"portfolio-api\", route!~\"/api/v1/health.*\"}[1h])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"portfolio-api\", route!~\"/api/v1/health.*\"}[1h]))) and on () (sum(rate(http_request_duration_seconds_count{job=\"portfolio-api\", route!~\"/api/v1/health.*\"}[1h])) > 0)",
           "range": false,
           "instant": true,
           "refId": "A",
@@ -398,7 +398,7 @@
         },
         "colorMode": "background",
         "graphMode": "none",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "justifyMode": "center"
       }
     },
@@ -457,7 +457,7 @@
         },
         "colorMode": "background",
         "graphMode": "none",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "justifyMode": "center"
       }
     },
@@ -478,7 +478,7 @@
       "id": 9,
       "type": "stat",
       "title": "Since last backup",
-      "description": "Nightly backup; red after 26 hours (the backup alert fires).",
+      "description": "Time since the last successful nightly backup: red after 26 hours, or 'last run failed' when the latest run failed (both as the backup alert).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -491,7 +491,7 @@
       },
       "targets": [
         {
-          "expr": "(time() - (kube_cronjob_status_last_successful_time{namespace=\"portfolio\", cronjob=\"portfolio-postgres-backup\"} or kube_cronjob_created{namespace=\"portfolio\", cronjob=\"portfolio-postgres-backup\"}))",
+          "expr": "(time() - max(kube_cronjob_status_last_successful_time{namespace=\"portfolio\", cronjob=\"portfolio-postgres-backup\"} or kube_cronjob_created{namespace=\"portfolio\", cronjob=\"portfolio-postgres-backup\"})) + ((max(kube_job_status_start_time{namespace=\"portfolio\", job_name=~\"portfolio-postgres-backup-.*\"} * on (namespace, job_name) group_left () (kube_job_failed{namespace=\"portfolio\", job_name=~\"portfolio-postgres-backup-.*\", condition=\"true\"} == 1)) > bool on () (max(kube_cronjob_status_last_successful_time{namespace=\"portfolio\", cronjob=\"portfolio-postgres-backup\"}) or on () vector(0))) or vector(0)) * 9.99e9",
           "range": false,
           "instant": true,
           "refId": "A",
@@ -524,6 +524,19 @@
               }
             ]
           },
+          "mappings": [
+            {
+              "type": "range",
+              "options": {
+                "from": 9000000000.0,
+                "to": 1000000000000.0,
+                "result": {
+                  "text": "last run failed",
+                  "color": "red"
+                }
+              }
+            }
+          ],
           "noValue": "no data"
         },
         "overrides": []
@@ -536,7 +549,7 @@
         },
         "colorMode": "background",
         "graphMode": "none",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "justifyMode": "center"
       }
     },
@@ -603,7 +616,7 @@
         },
         "colorMode": "background",
         "graphMode": "none",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "justifyMode": "center"
       }
     },
@@ -670,15 +683,15 @@
         },
         "colorMode": "background",
         "graphMode": "none",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "justifyMode": "center"
       }
     },
     {
       "id": 12,
       "type": "stat",
-      "title": "Pods not ready",
-      "description": "",
+      "title": "Pods not ready (5m)",
+      "description": "Running or pending pods (stuck pulling an image or unschedulable included) that have not been ready for 5 minutes, so a normal rollout doesn't flash red.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -691,7 +704,7 @@
       },
       "targets": [
         {
-          "expr": "sum(kube_pod_status_ready{namespace=~\"portfolio|monitoring\", condition=\"false\"} * on (namespace, pod) group_left () (kube_pod_status_phase{phase=\"Running\"} == 1)) or vector(0)",
+          "expr": "min_over_time((sum(kube_pod_status_ready{namespace=~\"portfolio|monitoring\", condition=\"false\"} * on (namespace, pod) group_left () (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1)) or vector(0))[5m:1m])",
           "range": false,
           "instant": true,
           "refId": "A",
@@ -733,7 +746,7 @@
         },
         "colorMode": "background",
         "graphMode": "none",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "justifyMode": "center"
       }
     },
@@ -741,7 +754,7 @@
       "id": 13,
       "type": "stat",
       "title": "Monitoring targets down",
-      "description": "",
+      "description": "The same targets as the Monitoring broken alert; the API has its own tile.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -754,7 +767,7 @@
       },
       "targets": [
         {
-          "expr": "count(up{job=~\"loki|alloy|kube-state-metrics|kubelet-resource|portfolio-api\"} == 0) or vector(0)",
+          "expr": "count(up{job=~\"loki|alloy|kube-state-metrics|kubelet-resource\"} == 0) or vector(0)",
           "range": false,
           "instant": true,
           "refId": "A",
@@ -796,7 +809,7 @@
         },
         "colorMode": "background",
         "graphMode": "none",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "justifyMode": "center"
       }
     },
@@ -859,7 +872,7 @@
         },
         "colorMode": "background",
         "graphMode": "none",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "justifyMode": "center"
       }
     },
@@ -942,7 +955,7 @@
           "expr": "max by (namespace, pod, container) (container_memory_working_set_bytes{namespace=~\"portfolio|monitoring\", container!=\"\"}) / on (namespace, pod, container) max by (namespace, pod, container) (kube_pod_container_resource_limits{resource=\"memory\"})",
           "range": true,
           "instant": false,
-          "legendFormat": "{{container}}",
+          "legendFormat": "{{pod}}/{{container}}",
           "refId": "A",
           "datasource": {
             "type": "prometheus",
@@ -978,9 +991,9 @@
         "alertInstanceLabelFilter": "",
         "stateFilter": {
           "firing": true,
-          "pending": true,
-          "noData": true,
-          "error": true,
+          "pending": false,
+          "noData": false,
+          "error": false,
           "normal": false
         },
         "folder": null
