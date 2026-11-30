@@ -247,6 +247,10 @@ dashboards are validated on the tailnet; following a 5xx to its log lines is pro
   - **Alert rules:** `infrastructure/helm/monitoring/alerts/*.json`, in a "Portfolio alerts"
     folder ([Alerts](#alerts)).
 - **Dashboards** (the local stack mounts the same files):
+  - **Portfolio health:** one screen of green, orange, and red tiles (API and dependencies up,
+    5xx share and p95 over the hour, visitor requests, time since the last backup, restarts, the
+    container closest to its memory limit, pods not ready, monitoring targets down, logs
+    flowing), the last 24 hours of traffic and memory, and the firing alerts.
   - **Portfolio API:** requests, the 5xx share, p95 overall and by route, errors by code, client
     disconnects, readiness per dependency, and the server errors' log lines.
   - **Chat and AI:** inference time and outcomes, the wait queue and its p95, capacity
