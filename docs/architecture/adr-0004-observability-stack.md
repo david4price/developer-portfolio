@@ -64,10 +64,14 @@ over them. Grafana is reachable on the tailnet only, like Argo CD.
 - **One cluster-wide grant, for container usage** (_amended 2026-11-26, P9-07_). The plan had no
   ClusterRoles. Measuring memory against limits (P9-07) needs the kubelet's per-container usage,
   and kube-state-metrics only knows requests and limits. Prometheus gets one ClusterRole:
-  `list`/`watch` on nodes and `get` on `nodes/metrics`, which serves metrics only. The
-  alternatives were `nodes/proxy` (the cAdvisor route, which also allows `exec` and logs) and a
-  sampler CronJob logging the metrics API into Loki (no ClusterRole, but custom moving parts);
-  the owner chose this one. CI holds the project and the chart to exactly this grant.
+  `list`/`watch` on nodes and `get` on `nodes/metrics`.
+  - **What it allows:** every kubelet metrics endpoint (`/metrics`, `/metrics/resource`,
+    `/metrics/cadvisor`, `/metrics/probes`) for every namespace on the node, though Prometheus
+    keeps only `portfolio` and `monitoring`. It is metrics only: never `nodes/proxy`, which
+    would also allow `exec` and logs.
+  - **Alternatives:** `nodes/proxy`, and a sampler CronJob logging the metrics API into Loki (no
+    ClusterRole, but custom moving parts). The owner chose this one.
+  - **Guard:** CI holds the project and the chart to exactly this grant, with no aggregation.
 - **Reads are granted by the namespace that owns them.** The portfolio chart, not the monitoring
   Applications, creates the Role that lets the monitoring ServiceAccounts list pods and read their
   logs, so the `portfolio` AppProject still owns everything in `portfolio` and no ClusterRole is

@@ -1,7 +1,7 @@
 {
   "uid": "portfolio-workloads",
   "title": "Portfolio workloads",
-  "description": "Pod restarts, OOM kills, replicas, autoscaling, the nightly backup, and monitoring storage (kube-state-metrics; portfolio and monitoring only).",
+  "description": "Pod restarts, OOM kills, replicas, autoscaling, the nightly backup, monitoring storage (kube-state-metrics), and memory and CPU against limits and requests (the kubelet, P9-07); portfolio and monitoring only.",
   "tags": ["portfolio", "workloads"],
   "editable": false,
   "graphTooltip": 1,

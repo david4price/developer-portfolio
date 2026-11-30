@@ -33,7 +33,7 @@ ports:
   lokiMemberlist: 7946
   prometheus: 9090
   kubeStateMetrics: 8080
-  # The kubelet's HTTPS port on the node (metrics only; see kubeletMetrics).
+  # The kubelet's HTTPS port (see kubeletMetrics). Egress to it spans apiServerEgress.cidr.
   kubelet: 10250
   grafana: 3000
 
@@ -47,9 +47,10 @@ readers:
     kubeStateMetrics: kube-state-metrics
 
 # P9-07: Prometheus reads the kubelet's per-container memory and CPU (/metrics/resource). The only
-# cluster-wide grant: list/watch nodes (to find
-# the kubelet) and get on nodes/metrics, which serves metrics only. Not nodes/proxy, which would
-# also allow exec and logs.
+# cluster-wide grant: list/watch nodes (to find the kubelet) and get on nodes/metrics. That reads
+# every kubelet metrics endpoint (cAdvisor included) for every namespace, never nodes/proxy (exec,
+# logs); the scrape config keeps portfolio and monitoring only. Turning this off also needs the
+# kubelet-resource job removed from Prometheus's values (pnpm helm:check checks they agree).
 kubeletMetrics:
   enabled: true
 
