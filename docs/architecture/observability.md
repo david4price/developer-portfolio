@@ -149,7 +149,8 @@ check ([roadmap](../implementation-roadmap.md#phase-9-observability-79)).
     still metrics only: `nodes/proxy`, which would also allow `exec` and logs, stays
     off-limits.
   - **No volume stats:** the kubelet's per-PVC stats report the node's whole filesystem for
-    `local-path` volumes, so they aren't scraped. Volume sizes are measured on the host.
+    `local-path` volumes, so they aren't scraped. Volume sizes are measured on the host with
+    `sudo sh -c 'du -sh /var/lib/rancher/k3s/storage/*'` (root expands the glob).
 - **Storage:** Prometheus server only (no Alertmanager, Pushgateway, or node-exporter), with
   `--storage.tsdb.retention.time=30d` and `retention.size=4GB` on a 5 GiB volume. That's
   roughly 300 series at a 30 s interval.

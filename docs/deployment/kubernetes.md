@@ -560,8 +560,10 @@ Argo CD keeps each in sync with `main`.
      - **Effect:** Argo CD restarts Grafana, and a Grafana pod that syncs before the new rules
        ConfigMap exists waits for it. The Secret is optional: if Grafana starts first, it runs
        without a contact point until `kubectl -n monitoring rollout restart deploy/grafana`.
-     - **Cleanup:** old `grafana-alert-rules-<hash>` ConfigMaps aren't pruned. Delete them by
-       hand once no pod mounts them.
+     - **Cleanup:** old `grafana-alert-rules-<hash>` ConfigMaps aren't pruned, so the
+       `monitoring` Application shows OutOfSync (only that ConfigMap, "requires pruning") after
+       every rule change. Once no pod mounts it, delete it by hand. Check with
+       `kubectl get pods -A -o json | jq '.items[] | select(any(.spec.volumes[]?; any(.projected.sources[]?; .configMap.name == "grafana-alert-rules-<old hash>"))) | .metadata.name'`.
    - **Validate:**
      - Grafana lists the nine rules in "Portfolio alerts".
      - A test notification reaches the owner. Grafana 13 serves this as
@@ -589,7 +591,7 @@ Argo CD keeps each in sync with `main`.
        - **Counting:** `grafana_alerting_notifications_total` on Grafana's `/metrics` counts the
          sends; a failed send shows in `grafana_alerting_notifications_failed_total`.
 
-6. **Container usage (P9-07).**
+6. **Container usage (P9-07, applied 2026-11-30).**
    - **Order:** re-apply the `monitoring` AppProject before Argo CD syncs this, because it now
      allows the kubelet metrics reader's ClusterRole and binding:
      `kubectl apply -f infrastructure/argocd/monitoring-project.yaml`. Then the `monitoring`

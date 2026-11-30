@@ -985,6 +985,28 @@ Every 🔒 task states its change, impact, validation, and rollback before it is
       measured over a week and under a k6 run like P7-02's, requests and limits are set from the
       measurements, and stopping Loki or Prometheus leaves the site, API, and chat working (only
       monitoring degrades, and the "monitoring broken" alert fires).
+      In progress:
+
+      - **Measurement source live** (PR #85, 2026-11-30 13:06 UTC): the kubelet's
+        `/metrics/resource` through one ClusterRole (`nodes/metrics`). The `kubelet-resource`
+        target is up, series cover `portfolio` and `monitoring` only, and Prometheus's account
+        can't use `nodes/proxy`, `exec`, or other namespaces' Secrets. The week of memory and
+        CPU readings runs to 2026-12-07.
+      - **First memory readings (share of limit):** Grafana 69%, API 37%, Prometheus's config
+        reloader 35%. Grafana is the one to watch.
+      - **Volumes at the start** (`du` on the host, 2026-11-30):
+
+        | Volume                     | Used    | Size  |
+        | -------------------------- | ------- | ----- |
+        | Prometheus                 | 85 MB   | 5 GiB |
+        | PostgreSQL                 | 47 MB   | 2 GiB |
+        | Loki                       | 19 MB   | 5 GiB |
+        | Redis                      | 8.8 MB  | 1 GiB |
+        | Grafana                    | 1.8 MB  | 1 GiB |
+
+      - **Still to do:** the end-of-week readings, the k6 run and the Loki and Prometheus stop
+        tests after P9-06's quiet week, then requests and limits from the measurements.
+
 - [x] **P9-08** Local stack. _Needs:_ P9-02. _Done when:_ an opt-in `compose.observability.yaml`
       runs the same images, dashboards, and rules against the local API (ports on `127.0.0.1`, the
       Docker socket's risk documented), `pnpm check` validates the dashboard JSON and rule files,
