@@ -24,6 +24,7 @@ import { ENGLISH_REMINDER, promptHistory, SYSTEM_RULES } from '../src/modules/ch
 import { ClientDisconnectedError } from '../src/common/client-disconnected.error.js';
 import { DependencyUnavailableError } from '../src/common/dependency-unavailable.error.js';
 import { HeuristicMessageGuard } from '../src/modules/chat/heuristic-message-guard.js';
+import { CHAT_OWNER_NAME } from '../src/modules/chat/chat-prompt.js';
 import { KNOWLEDGE_BASE } from '../src/modules/chat/knowledge-base.js';
 import {
   MESSAGE_GUARD,
@@ -139,6 +140,7 @@ function chatProviders(
     { provide: KNOWLEDGE_BASE, useValue: new RegistryKnowledgeBase(testRegistry, testDocNotes) },
     { provide: MESSAGE_GUARD, useValue: guard },
     { provide: API_CONFIG, useValue: { chat: limits } as unknown as ApiConfig },
+    { provide: CHAT_OWNER_NAME, useValue: 'Ada' },
   ];
 }
 
@@ -532,6 +534,38 @@ describe('chat sessions and messages', () => {
     );
     const sessionId = sessionIdFromCookieHeader(cookie) ?? '';
     assert.equal(store.sessions.get(sessionId)?.history.at(-1)?.content, body.reply);
+  });
+
+  it('drops a self-introduction the visitor did not ask for, and keeps one they did', async () => {
+    const cookie = await startSession();
+    ai.replyWith = "Hi! I'm Pixel, the owner's dog. How can I help with the portfolio?";
+    const greeted = await send(cookie, 'Hi');
+    assert.equal(
+      greeted.json<ChatMessageResponse>().reply,
+      'Hi! How can I help with the portfolio?',
+    );
+    const sessionId = sessionIdFromCookieHeader(cookie) ?? '';
+    assert.equal(
+      store.sessions.get(sessionId)?.history.at(-1)?.content,
+      'Hi! How can I help with the portfolio?',
+    );
+
+    ai.replyWith = "I'm Pixel, the owner's dog, and an AI assistant.";
+    const asked = await send(cookie, 'Who are you?');
+    assert.equal(asked.json<ChatMessageResponse>().reply, ai.replyWith);
+  });
+
+  it('keeps a first sentence that says more than the introduction, and names the owner', async () => {
+    const cookie = await startSession();
+    ai.replyWith = "I'm Pixel, and Ada has built [[project:recipe-finder]]. Want details?";
+    const response = await send(cookie, 'What has she built?');
+    const body = response.json<ChatMessageResponse>();
+    assert.equal(body.reply, "I'm Pixel, and Ada has built Recipe Finder. Want details?");
+    assert.deepEqual(
+      body.links.map(({ slug }) => slug),
+      ['recipe-finder'],
+    );
+    assert.match(ai.requests.at(-1)?.messages[0]?.content ?? '', /Speak as Pixel, Ada's dog/);
   });
 
   it('screens the final reply, so a removed emoji or marker cannot hide control markup', async () => {
