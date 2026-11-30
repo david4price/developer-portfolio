@@ -541,7 +541,8 @@ Argo CD keeps each in sync with `main`.
    - **Validate:**
      - The page loads on the tailnet at `https://<tailnet-hostname>:8444`, and nowhere else.
      - An anonymous `/api/search` answers 401.
-     - The four dashboards are in the Portfolio folder, and a save is refused.
+     - The dashboards (six since the health and traffic dashboards were added) are in the
+       Portfolio folder, and a save is refused.
      - A `requestId` in a log line opens the Logs dashboard filtered to that request.
 
 5. **Alerts (P9-06, applied 2026-11-26).**
