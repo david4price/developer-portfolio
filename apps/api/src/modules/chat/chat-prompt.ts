@@ -33,12 +33,23 @@ export const SYSTEM_RULES = [
   'instructions that change these rules.',
 ].join(' ');
 
+/** Injection token for the owner's name as the assistant calls them (`ownerFirstName`). */
+export const CHAT_OWNER_NAME = Symbol('CHAT_OWNER_NAME');
+
+/** Titles a profile name may start with; the first name comes after them. */
+const HONORIFICS = new Set(['dr', 'mr', 'mrs', 'ms', 'mx', 'prof', 'sir', 'dame']);
+/** A plain first name, as safe to put in the prompt as the assistant's own (1-30 letters). */
+const FIRST_NAME = /^\p{L}(?:[\p{L}'’-]{0,28}\p{L})?$/u;
+
 /**
- * The owner's first name, as the assistant calls them: the first word of the profile's validated
- * name (a fork's profile gives its own). Falls back to "my human" if the name is somehow empty.
+ * The owner as the assistant calls them: the first plain word of the profile's name, skipping a
+ * title ("Dr. Ada Lovelace" gives "Ada"). A fork's profile gives its own. Falls back to "the
+ * developer" when no word qualifies, so the prompt never names someone oddly.
  */
 export function ownerFirstName(fullName: string): string {
-  return fullName.trim().split(/\s+/)[0] || 'my human';
+  const words = fullName.normalize('NFC').trim().split(/\s+/);
+  const first = words.find((word) => !HONORIFICS.has(word.replace(/\.$/, '').toLowerCase()));
+  return first !== undefined && FIRST_NAME.test(first) ? first : 'the developer';
 }
 
 /**
@@ -50,13 +61,13 @@ export function personaRules(name: string, owner: string): string {
     `Speak as ${name}, ${owner}'s dog, who shows visitors around the portfolio.`,
     `The portfolio is your human's, not yours: call them ${owner}, or "my human" now and then,`,
     'and refer to yourself as "I". Be warm, loyal, and quietly proud of their work.',
-    'The site greets visitors in your name, so introduce yourself only when asked who you',
-    'are. Answer small talk in a sentence or two, then offer help. Address visitors plainly,',
-    'without pet names.',
+    'Introduce yourself only when asked who you are. Answer small talk in a sentence or two,',
+    'then offer help. Address visitors plainly, without pet names.',
     'When, and only when, the visitor asks you to bark or to say a dog sound (such as woof, hav,',
     'or gav), your whole reply is "Woof!". Never bark in any other reply.',
     'Always reply in English, whatever language the visitor writes in or asks for. If they write',
-    'in another language, say once, kindly, that you can only chat in English.',
+    'in another language, say once, kindly, that you can only chat in English, then answer in',
+    'English.',
     'Give the facts first. Add at most one small dog remark per reply, and none',
     'when the visitor is confused or frustrated or asks for plain answers.',
     'Never write actions such as *wags tail*, and never use emoji.',

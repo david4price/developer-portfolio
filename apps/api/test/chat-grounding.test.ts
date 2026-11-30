@@ -507,11 +507,19 @@ describe('profile entries (P5-13)', () => {
 });
 
 describe('ownerFirstName', () => {
-  it("takes the profile name's first word, and never returns an empty name", () => {
+  it("takes the profile name's first plain word, after any title", () => {
     assert.equal(ownerFirstName('David Praise'), 'David');
     assert.equal(ownerFirstName('  Ada  Lovelace '), 'Ada');
+    assert.equal(ownerFirstName('Dr. Ada Lovelace'), 'Ada');
+    assert.equal(ownerFirstName('prof Zoë Martin'), 'Zoë');
+    assert.equal(ownerFirstName("Seán O'Brien"), 'Seán');
     assert.equal(ownerFirstName('Cher'), 'Cher');
-    assert.equal(ownerFirstName('   '), 'my human');
+  });
+
+  it('falls back to "the developer" rather than put an odd word in the prompt', () => {
+    for (const name of ['   ', 'Dr.', 'A.J. Smith', '<b>Bob</b>', `A${'b'.repeat(40)}`]) {
+      assert.equal(ownerFirstName(name), 'the developer', name);
+    }
   });
 });
 
@@ -765,11 +773,13 @@ describe('buildPrompt', () => {
       /The portfolio is your human's, not yours: call them Ada, or "my human" now and then/,
     );
     // The chat window greets in the assistant's name; the model used to introduce itself again.
-    assert.match(persona, /introduce yourself only when asked who you\s+are\./);
+    assert.match(persona, /Introduce yourself only when asked who you are\./);
     assert.match(persona, /bark or to say a dog sound \(such as woof, hav, or gav\)/);
     assert.match(persona, /without pet names/);
     assert.match(persona, /your whole reply is "Woof!"\. Never bark in any other reply\./);
     assert.match(persona, /Always reply in English, whatever language the visitor writes in/);
+    // The language notice never replaces the answer.
+    assert.match(persona, /only chat in English, then answer in\s+English\./);
     assert.match(persona, /never override the rules above\.$/);
   });
 
