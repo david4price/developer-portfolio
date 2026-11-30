@@ -542,6 +542,151 @@
         },
         "overrides": []
       }
+    },
+    {
+      "id": 12,
+      "type": "row",
+      "title": "Last 7 days (for sizing, P9-07)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 13,
+      "type": "table",
+      "title": "Peak use against requests and limits (7 days)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Per container: the highest memory working set and the highest 5-minute CPU rate over the last 7 days, next to the container's requests and limits. The basis for setting them (P9-07).",
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "expr": "max by (namespace, container) (max_over_time(container_memory_working_set_bytes{namespace=~\"$namespace\", container!=\"\"}[7d]))",
+          "range": false,
+          "instant": true,
+          "format": "table",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "expr": "max by (namespace, container) (kube_pod_container_resource_requests{namespace=~\"$namespace\", resource=\"memory\"})",
+          "range": false,
+          "instant": true,
+          "format": "table",
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "expr": "max by (namespace, container) (kube_pod_container_resource_limits{namespace=~\"$namespace\", resource=\"memory\"})",
+          "range": false,
+          "instant": true,
+          "format": "table",
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "expr": "max by (namespace, container) (max_over_time(rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\", container!=\"\"}[5m])[7d:5m]))",
+          "range": false,
+          "instant": true,
+          "format": "table",
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "expr": "max by (namespace, container) (kube_pod_container_resource_requests{namespace=~\"$namespace\", resource=\"cpu\"})",
+          "range": false,
+          "instant": true,
+          "format": "table",
+          "refId": "E",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value #A": "Peak memory",
+              "Value #B": "Memory request",
+              "Value #C": "Memory limit",
+              "Value #D": "Peak CPU (cores)",
+              "Value #E": "CPU request (cores)"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^(Peak memory|Memory request|Memory limit)$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^(Peak CPU \\(cores\\)|CPU request \\(cores\\))$"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Peak memory",
+            "desc": true
+          }
+        ]
+      }
     }
   ]
 }
