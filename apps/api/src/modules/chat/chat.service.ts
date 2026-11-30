@@ -12,6 +12,7 @@ import {
   type AiProvider,
   AiUnavailableError,
 } from '../ai/ai-provider.js';
+import { profile } from '@portfolio/project-registry';
 import { DEFAULT_AI_TIMEOUT_MS } from '../ai/openai-compatible.provider.js';
 import {
   CHAT_SESSION_STORE,
@@ -20,7 +21,7 @@ import {
   type ChatTurn,
 } from './chat-session.store.js';
 import { newSessionId } from './chat-cookie.js';
-import { buildPrompt, RETRIEVAL_LIMIT, retrievalQuery } from './chat-prompt.js';
+import { buildPrompt, ownerFirstName, RETRIEVAL_LIMIT, retrievalQuery } from './chat-prompt.js';
 import { KNOWLEDGE_BASE, type KnowledgeBase } from './knowledge-base.js';
 import {
   AI_CONCURRENCY,
@@ -37,6 +38,7 @@ import {
 } from './message-guard.js';
 import { MAX_REPLY_LINKS, resolveNavigationLinks } from './navigation-links.js';
 import { withoutEmoji } from './reply-emoji.js';
+import { withoutIntroduction } from './reply-introduction.js';
 import {
   CHALLENGE_REPLAY_STORE,
   type ChallengeReplayStore,
@@ -45,6 +47,9 @@ import {
   type ChallengeVerdict,
   type SessionChallenge,
 } from './session-challenge.js';
+
+/** What the assistant calls the portfolio's owner: their first name, from the profile. */
+const OWNER_FIRST_NAME = ownerFirstName(profile.name);
 
 /** Conversations live for 24 hours (security.md). */
 export const CHAT_SESSION_TTL_SECONDS = 24 * 60 * 60;
@@ -268,10 +273,17 @@ export class ChatService {
 
       const query = retrievalQuery(session.history, question);
       const snippets = this.knowledge.search(query, RETRIEVAL_LIMIT);
-      const messages = buildPrompt(snippets, session.history, question, this.limits.assistantName);
+      const messages = buildPrompt(
+        snippets,
+        session.history,
+        question,
+        this.limits.assistantName,
+        OWNER_FIRST_NAME,
+      );
       const { reply, links } = this.screenReply(
         requestId,
         query,
+        question,
         await this.generate(messages, signal, quota),
       );
 
@@ -292,16 +304,26 @@ export class ChatService {
 
   /**
    * Markers become validated links, then emoji are removed (the voice rules forbid them, but
-   * small models add them anyway), from link titles too. Both steps change text, which can join
+   * small models add them anyway), from link titles too, and so is an opening self-introduction
+   * the visitor didn't ask for (the chat window already greets them in the assistant's name). Both steps change text, which can join
    * markup that wasn't there (`<🐶portfolio_data>`, `<[[x:y]]/portfolio_data>`) or split markup
    * that was, so the guard screens the raw reply and the final form that is sent and stored.
    * Withheld or empty replies become `FALLBACK_REPLY`, without links. A reply that explains how
    * something works without the note's marker still links the note it drew on, and one about the
    * owner the profile page (`sourceFor`).
    */
-  private screenReply(requestId: string, query: string, raw: string): ChatMessageResponse {
+  private screenReply(
+    requestId: string,
+    query: string,
+    question: string,
+    raw: string,
+  ): ChatMessageResponse {
     const resolved = resolveNavigationLinks(raw, this.knowledge);
-    const reply = withoutEmoji(resolved.reply);
+    const reply = withoutIntroduction(
+      withoutEmoji(resolved.reply),
+      this.limits.assistantName,
+      question,
+    );
     const rejection =
       this.guard.screenReply(raw) ?? (reply === raw ? undefined : this.guard.screenReply(reply));
     if (rejection !== undefined) {

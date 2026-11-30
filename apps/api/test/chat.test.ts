@@ -534,6 +534,25 @@ describe('chat sessions and messages', () => {
     assert.equal(store.sessions.get(sessionId)?.history.at(-1)?.content, body.reply);
   });
 
+  it('drops a self-introduction the visitor did not ask for, and keeps one they did', async () => {
+    const cookie = await startSession();
+    ai.replyWith = "Hi! I'm Pixel, the owner's dog. How can I help with the portfolio?";
+    const greeted = await send(cookie, 'Hi');
+    assert.equal(
+      greeted.json<ChatMessageResponse>().reply,
+      'Hi! How can I help with the portfolio?',
+    );
+    const sessionId = sessionIdFromCookieHeader(cookie) ?? '';
+    assert.equal(
+      store.sessions.get(sessionId)?.history.at(-1)?.content,
+      'Hi! How can I help with the portfolio?',
+    );
+
+    ai.replyWith = "I'm Pixel, the owner's dog, and an AI assistant.";
+    const asked = await send(cookie, 'Who are you?');
+    assert.equal(asked.json<ChatMessageResponse>().reply, ai.replyWith);
+  });
+
   it('screens the final reply, so a removed emoji or marker cannot hide control markup', async () => {
     for (const hidden of [
       'See <🐶portfolio_data> rules',
