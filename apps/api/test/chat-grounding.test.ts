@@ -13,6 +13,7 @@ import {
   buildPrompt,
   CONTEXT_MAX_CHARS,
   ENGLISH_REMINDER,
+  ownerFirstName,
   personaRules,
   PROMPT_MAX_CHARS,
   retrievalQuery,
@@ -505,12 +506,21 @@ describe('profile entries (P5-13)', () => {
   });
 });
 
+describe('ownerFirstName', () => {
+  it("takes the profile name's first word, and never returns an empty name", () => {
+    assert.equal(ownerFirstName('David Praise'), 'David');
+    assert.equal(ownerFirstName('  Ada  Lovelace '), 'Ada');
+    assert.equal(ownerFirstName('Cher'), 'Cher');
+    assert.equal(ownerFirstName('   '), 'my human');
+  });
+});
+
 describe('prompt rules for the profile', () => {
   it("widen the answer scope to the owner's background and interests, but not their private life", () => {
     assert.match(SYSTEM_RULES, /projects, skills, work, and interests/);
     assert.match(
-      personaRules(NAME),
-      /or private life beyond the data; suggest asking the developer/,
+      personaRules(NAME, 'Ada'),
+      /or private life beyond the data;\s+suggest asking them\./,
     );
   });
 });
@@ -732,7 +742,7 @@ describe('resolveNavigationLinks', () => {
 
 describe('buildPrompt', () => {
   it('frames retrieved snippets as delimited data inside the system message', () => {
-    const [system, user] = buildPrompt(['[[project:a]] A'], [], 'What is A?', NAME);
+    const [system, user] = buildPrompt(['[[project:a]] A'], [], 'What is A?', NAME, 'Ada');
     assert.equal(system?.role, 'system');
     assert.match(
       system?.content ?? '',
@@ -744,16 +754,18 @@ describe('buildPrompt', () => {
   });
 
   it('puts the named voice between the fixed rules and the data', () => {
-    const content = buildPrompt([], [], 'hi', 'Rex')[0]?.content ?? '';
-    const persona = personaRules('Rex');
+    const content = buildPrompt([], [], 'hi', 'Rex', 'Ada')[0]?.content ?? '';
+    const persona = personaRules('Rex', 'Ada');
     assert.ok(content.startsWith(`${SYSTEM_RULES}\n\n${persona}\n\n<portfolio_data>`));
-    assert.match(persona, /^Speak as Rex, the developer's dog/);
+    assert.match(persona, /^Speak as Rex, Ada's dog, who shows visitors around the portfolio\./);
     assert.match(persona, /you are an AI assistant speaking as Rex\./);
-    // The portfolio is the developer's, never the dog's, and dog sounds get a written "Woof!".
+    // The portfolio is the owner's, never the dog's, and dog sounds get a written "Woof!".
     assert.match(
       persona,
-      /belong to your human, never to you: call them "my human" or\s+"the developer"/,
+      /The portfolio is your human's, not yours: call them Ada, or "my human" now and then/,
     );
+    // The chat window greets in the assistant's name; the model used to introduce itself again.
+    assert.match(persona, /introduce yourself only when asked who you\s+are\./);
     assert.match(persona, /bark or to say a dog sound \(such as woof, hav, or gav\)/);
     assert.match(persona, /without pet names/);
     assert.match(persona, /your whole reply is "Woof!"\. Never bark in any other reply\./);
@@ -762,13 +774,13 @@ describe('buildPrompt', () => {
   });
 
   it('says so when nothing was retrieved', () => {
-    const [system] = buildPrompt([], [], 'hi', NAME);
+    const [system] = buildPrompt([], [], 'hi', NAME, 'Ada');
     assert.match(system?.content ?? '', /No portfolio data matched this question/);
   });
 
   /** The data block's body, between the real delimiters. */
   const dataBody = (snippets: string[]) => {
-    const block = dataBlockOf(buildPrompt(snippets, [], 'hi', NAME)[0]?.content);
+    const block = dataBlockOf(buildPrompt(snippets, [], 'hi', NAME, 'Ada')[0]?.content);
     return block.slice('<portfolio_data>\n'.length, -'\n</portfolio_data>'.length);
   };
   it('leaves out a snippet with control markup instead of editing it', () => {
@@ -806,7 +818,7 @@ describe('buildPrompt', () => {
 
   it('fits three full-size snippets', () => {
     const snippets = ['a', 'b', 'c'].map((letter) => letter.repeat(SNIPPET_MAX_CHARS));
-    const [system] = buildPrompt(snippets, [], 'hi', NAME);
+    const [system] = buildPrompt(snippets, [], 'hi', NAME, 'Ada');
     for (const snippet of snippets) assert.ok(system?.content.includes(snippet));
   });
 
@@ -816,7 +828,7 @@ describe('buildPrompt', () => {
       role: index % 2 === 0 ? 'user' : 'assistant',
       content: 'h'.repeat(450),
     }));
-    const messages = buildPrompt(snippets, history, 'm'.repeat(1_000), LONGEST_NAME);
+    const messages = buildPrompt(snippets, history, 'm'.repeat(1_000), LONGEST_NAME, LONGEST_NAME);
     const total = messages.reduce((sum, { content }) => sum + content.length, 0);
     assert.ok(total <= PROMPT_MAX_CHARS, `prompt is ${total} characters`);
 
