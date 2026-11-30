@@ -346,7 +346,7 @@ Open every PR against `main`.
 - [x] Phase 9 alert contact point (P9-06): the owner's chat bot (chosen 2026-11-26); its token
       and chat go in a SealedSecret from a local file, never committed.
 - [x] Phase 9 Grafana access (P9-05): `tailscale serve --https=8444` (2026-11-26).
-- [ ] Phase 9 retention: confirm 30 days for logs and metrics (configured that way).
+- [x] Phase 9 retention: 30 days for logs and metrics, confirmed by the owner (2026-11-30).
 
 **Kept outside this repository:** the verified host inventory (private register), the privacy-scan
 denylist (`~/.config/developer-portfolio/`), `.env`, and CLI logins. They exist only on the
@@ -886,8 +886,8 @@ Every 🔒 task states its change, impact, validation, and rollback before it is
         - **API lines** carry only method, route, status, duration, and request id; their
           `/chat` mentions are start-up route registrations, so no chat text.
         - **Health:** Alloy has had no push error since its one-time backfill.
-      - **Retention:** 30 days as configured, which is what the done-when checks. The owner's
-        confirmation of 30 days as policy stays open under "Waiting on the owner".
+      - **Retention:** 30 days as configured, which is what the done-when checks; confirmed as
+        policy by the owner on 2026-11-30.
 
 - [x] **P9-04** 🔒 Metrics: Prometheus and kube-state-metrics. _Needs:_ P9-02. _Done when:_
       `api.metrics.scrape.enabled` opens the API's metrics beyond loopback, with ingress on 9464
