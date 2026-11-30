@@ -4,7 +4,7 @@ The single checklist for this project. Start here when you pick the work back up
 
 ## ▶ Resume Here
 
-_Last updated: 2026-11-26_
+_Last updated: 2026-11-30_
 
 **Current phase:** Phase 9, Observability (6/9: logs, metrics, Grafana, and the local stack
 done; alerts live, ticking after P9-06's quiet week; then P9-07). Phases 1–4, 7, and 8 are complete: the site and API are public,
@@ -32,8 +32,8 @@ P7-05 (TypeScript 7) is on the [watch list](#watch-list). Ready for new projects
   - CI's new `observability` job finds a request's log line in Loki and the API's metrics in
     Prometheus through Grafana. Never started on the reference host.
 - **P9-03 live** (2026-11-25): the `monitoring` namespace, project, default-deny policies, Roles,
-  Loki (5 GiB volume), and Alloy are live and validated. Only the privacy check of a day of
-  collected logs remains (2026-11-27).
+  Loki (5 GiB volume), and Alloy are live and validated; the privacy check of a day of collected
+  logs followed on 2026-11-27.
 - **P9-02 done** (2026-11-25, `feat/p9-02-monitoring-manifests`): the monitoring stack's
   Argo CD project, Applications, pinned charts, values, own chart, and a CI check, in Git only.
   Loki's chart would have read every Secret in the cluster; that's off.
@@ -326,8 +326,8 @@ P7-05 (TypeScript 7) is on the [watch list](#watch-list). Ready for new projects
 4. [Watch list](#watch-list): **P7-05** (TypeScript 7) once typescript-eslint supports it.
 
 **Branch in progress:** `docs/p9-03-p9-05-done` (ticks P9-03 and P9-05). PRs #65 to #83 are
-merged; `feat/p9-07-kubelet-metrics` (P9-07's measurement source) is in review, and P9-06's quiet
-week runs to 2026-12-03.
+merged; P9-06's quiet week runs to 2026-12-03. A local, unpushed `feat/p9-07-kubelet-metrics`
+holds P9-07's measurement source, with its review findings still to fix.
 A local, unpushed `feat/p5-10-retrieval-eval` holds a parked draft of P5-10's measurement (43
 questions and a test harness), for when real content exists.
 Open every PR against `main`.
@@ -856,14 +856,14 @@ Every 🔒 task states its change, impact, validation, and rollback before it is
         admits the node's own traffic
         ([measured](architecture/observability.md#least-privilege)).
 
-- [ ] **P9-03** 🔒 Logs: Loki and Alloy. _Needs:_ P9-02. _Done when:_ the portfolio chart's
+- [x] **P9-03** 🔒 Logs: Loki and Alloy. _Needs:_ P9-02. _Done when:_ the portfolio chart's
       `monitoring.readers` Role (pods and `pods/log` reads in `portfolio`, bound to Alloy) is
       live; Alloy tails `portfolio` and `monitoring` through the API server as non-root without
       host paths; a request id from a live request is found in Loki; retention is 30 days;
       `kubectl auth can-i` shows the Alloy account can't read Secrets or `exec`, and the API's
       Explorer account still can't read logs; a pod in another namespace can't reach Loki; and a
       day of collected logs holds no client IPs, cookies, tokens, or chat text.
-      Done 2026-11-27 (PRs #75, #76; live since 2026-11-25):
+      Done 2026-11-27 (PR #75; live since 2026-11-25):
 
       - **Validated live:** the reader Role, Alloy as non-root without host paths, a live request
         id found in Loki, 30-day retention, the `can-i` checks, and Loki unreachable from another
@@ -874,7 +874,10 @@ Every 🔒 task states its change, impact, validation, and rollback before it is
           tunnel lines, pod-network and node-LAN addresses, and grafana.com's servers (from
           Grafana's plugin downloads, since turned off).
         - **One tailnet address,** the owner's own device reaching Grafana through
-          `tailscale serve`, in Grafana's request log; not visitor data.
+          `tailscale serve`, in Grafana's request log. The done-when's "client IPs" means site
+          visitors' addresses; this is the operator's access to a tailnet-only tool, recorded
+          here rather than counted as a leak. Turning off Grafana's request logging would
+          remove it.
         - **API lines** carry only method, route, status, duration, and request id; their
           `/chat` mentions are start-up route registrations, so no chat text.
         - **Health:** Alloy has had no push error since its one-time backfill.
@@ -911,9 +914,9 @@ Every 🔒 task states its change, impact, validation, and rollback before it is
       public hostname); data sources and the four dashboards (API, chat and AI, workloads, logs)
       are provisioned from Git with UI saves disabled; and a request id can be followed from a
       5xx on the API dashboard to its log lines.
-      Done 2026-11-27, with its prerequisite P9-03 (live and validated 2026-11-26, PRs #79, #80;
-      the owner ran `tailscale serve`). Following a 5xx to its log lines is proven in CI, as the
-      done-when asks. Production has had no 5xx and forcing one would mean an
+      Live and validated 2026-11-26 (PRs #79, #80; the owner ran `tailscale serve`); done
+      2026-11-27 together with its prerequisite P9-03. Following a 5xx to its log lines is proven
+      in CI, as the done-when asks. Production has had no 5xx and forcing one would mean an
       outage, so following the first real one is a spot check for later, not a gate.
 
       What was validated:
