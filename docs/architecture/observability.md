@@ -2,7 +2,7 @@
 
 **Status: Proposed.** The plan for [ADR 0004](adr-0004-observability-stack.md). Each section
 becomes **Confirmed** when the Phase 9 task that builds it is done
-([roadmap](../implementation-roadmap.md#phase-9-observability-49)).
+([roadmap](../implementation-roadmap.md#phase-9-observability-69)).
 
 **Confirmed:**
 
@@ -10,17 +10,15 @@ becomes **Confirmed** when the Phase 9 task that builds it is done
   and the K3s API audit log on the host (P7-06). The audit log stays root-only on the host and is
   not shipped to Loki.
 - **In the cluster:** every Application in `infrastructure/argocd/monitoring/` is applied.
-  Prometheus and kube-state-metrics, with the API's metrics opened to Prometheus alone, are
-  validated (P9-04).
+  - **Logs (P9-03):** Loki and Alloy collect them, and a day of them passed the privacy check.
+  - **Metrics (P9-04):** Prometheus and kube-state-metrics, with the API's metrics opened to
+    Prometheus alone.
+  - **Grafana (P9-05):** on the tailnet with its dashboards.
 - **In CI (P9-08):** the local Compose stack (`compose.observability.yaml`), never started on
   the reference host.
 
 **Proposed until its task is done** (applied and validated, but not yet Confirmed):
 
-- **Loki and Alloy (P9-03)** collect logs. P9-03 is done once a day of collected logs passes its
-  privacy check.
-- **Grafana (P9-05)** is on the tailnet with its dashboards, validated (following a 5xx to its
-  log lines in CI). It ticks with P9-03.
 - **Alerts (P9-06)** are provisioned and page the owner; each rule fired and resolved once in a
   drill. P9-06 is done after a quiet week (2026-12-03).
 
@@ -101,6 +99,9 @@ on purpose.
 
 ## Logs
 
+**Confirmed (P9-03, 2026-11-27):** live, validated, and a day of collected logs passed the privacy
+check ([roadmap](../implementation-roadmap.md#phase-9-observability-69)).
+
 - **Collection:** one Alloy Deployment (not a DaemonSet) with `discovery.kubernetes` and
   `loki.source.kubernetes`. It reads logs through the API server, so it needs no root, no
   privileged container, and no host paths. On one node, the extra load on the API server and
@@ -122,7 +123,7 @@ on purpose.
 ## Metrics
 
 **Confirmed (P9-04, 2026-11-26):** live and validated
-([roadmap](../implementation-roadmap.md#phase-9-observability-49)).
+([roadmap](../implementation-roadmap.md#phase-9-observability-69)).
 
 - **Scrape path:** the chart gains `api.metrics.scrape.enabled`. When it is on, the API sets
   `API_METRICS_HOST` to `0.0.0.0` (no code change, since the setting is already a host string),
@@ -189,9 +190,9 @@ on purpose.
 
 ## Grafana
 
-**Proposed until P9-05 is done** (validated 2026-11-26): access, the admin password, storage,
-data sources, and dashboards are validated on the tailnet; the task ticks with P9-03
-([roadmap](../implementation-roadmap.md#phase-9-observability-49)). Alert rules: see
+**Confirmed (P9-05, 2026-11-27):** access, the admin password, storage, data sources, and
+dashboards are validated on the tailnet; following a 5xx to its log lines is proven in CI
+([roadmap](../implementation-roadmap.md#phase-9-observability-69)). Alert rules: see
 [Alerts](#alerts).
 
 - **Access:** a ClusterIP Service only, published on the tailnet with `tailscale serve` on HTTPS
