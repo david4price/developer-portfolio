@@ -142,7 +142,7 @@ check ([roadmap](../implementation-roadmap.md#phase-9-observability-69)).
   correctly with `sum()`.
 - **kube-state-metrics:** limited to `portfolio` and `monitoring`. It covers restarts,
   `OOMKilled`, failed Jobs (the nightly backup), and Deployment replicas.
-- **Container usage (P9-07, Proposed until P9-07 is done):** Prometheus scrapes the kubelet's `/metrics/resource` for
+- **Container usage (P9-07, Proposed):** Prometheus scrapes the kubelet's `/metrics/resource` for
   per-container memory working set and CPU, kept only for `portfolio` and `monitoring`.
   - **Access:** it verifies the kubelet's certificate, signed by the cluster CA and valid for
     the node IP, and authenticates with its own token. That token needs one ClusterRole:
@@ -163,17 +163,18 @@ check ([roadmap](../implementation-roadmap.md#phase-9-observability-69)).
 
 ## Least privilege
 
-- **One ClusterRole (P9-07, Proposed until P9-07 is done):** `monitoring-kubelet-metrics-reader`,
+- **One ClusterRole (P9-07, Proposed):** `monitoring-kubelet-metrics-reader`,
   bound to Prometheus alone: `list`/`watch` on nodes and `get` on `nodes/metrics`.
   - **Reach:** every kubelet metrics endpoint, cAdvisor included, for every namespace. It reads
     metrics, never `exec` or logs.
   - **Guards:** the `monitoring` AppProject allows exactly ClusterRole and ClusterRoleBinding
-    cluster-wide. `pnpm helm:check` fails any other cluster-wide RBAC from any chart, and any
-    aggregation (an `aggregationRule` or `aggregate-to-*` labels) on this one.
-  - **Egress:** Prometheus may reach the kubelet port (10250) across `apiServerEgress.cidr`,
-    the whole private range in production (192.168.0.0/16), not only the node, because the
-    node's own address can't be committed to this public repository. The RBAC limits what it
-    can read there.
+    cluster-wide. `pnpm helm:check` fails any other cluster-wide RBAC from any chart, and an
+    `aggregationRule` or `aggregate-to-*` labels on this one. It can't rule out another
+    ClusterRole's aggregation selecting this one's labels; none in this cluster does today.
+  - **Egress:** Prometheus may reach port 10250 on any host in `apiServerEgress.cidr` (the
+    host's private range), not only the node, because the node's own address can't be committed
+    to this public repository. RBAC covers only this cluster's kubelet; another host listening
+    on 10250 in that range is reachable without it.
 - **Namespace Roles everywhere else.** The portfolio chart gains `monitoring.readers` (off by
   default, P9-03 and P9-04). It renders a log reader Role in `portfolio` (`get`/`list`/`watch` on pods, `get` on
   `pods/log`) for Alloy, pod discovery (`list`/`watch` on pods) for Prometheus, and a state

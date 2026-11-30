@@ -146,7 +146,8 @@ spec:
         - protocol: TCP
           port: {{ $ports.alloy }}
     {{- if $.Values.kubeletMetrics.enabled }}
-    # P9-07: the kubelet on the node (its metrics endpoints; the RBAC allows nothing else).
+    # P9-07: the kubelet's port across the node's range (RBAC limits what this cluster's kubelet
+    # serves; any other host in the range listening on 10250 is reachable too).
     - to:
         - ipBlock:
             cidr: {{ $np.apiServerEgress.cidr }}

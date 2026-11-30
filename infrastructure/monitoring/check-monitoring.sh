@@ -165,7 +165,7 @@ check_manifests() {
        aggregate: ([(.metadata.labels // {}) | keys[] | select(test("aggregate-to"))] | if length == 0 then null else . end)} |
       with_entries(select(.value != null))] |
       sort_by(.kind)')" == '[{"kind":"ClusterRole","name":"monitoring-kubelet-metrics-reader","rules":[{"apiGroups":[""],"resources":["nodes"],"verbs":["list","watch"]},{"apiGroups":[""],"resources":["nodes/metrics"],"verbs":["get"]}]},{"kind":"ClusterRoleBinding","name":"monitoring-kubelet-metrics-reader","roleRef":{"apiGroup":"rbac.authorization.k8s.io","kind":"ClusterRole","name":"monitoring-kubelet-metrics-reader"},"subjects":[{"kind":"ServiceAccount","name":"prometheus-server","namespace":"monitoring"}]}]' ]] ||
-      fail "$name: the only cluster-wide RBAC is the kubelet metrics reader (nodes list/watch, nodes/metrics get, bound to prometheus-server, no aggregation)"
+      fail "$name: the only cluster-wide RBAC is the kubelet metrics reader (nodes list/watch, nodes/metrics get, bound to prometheus-server, no aggregationRule or aggregate-to labels)"
   fi
 }
 
@@ -350,11 +350,16 @@ fi
 # The kubelet metrics reader (P9-07) and Prometheus's kubelet-resource job go together: the job
 # without the grant would fail forever, and the grant without the job would be unused access.
 echo "== kubelet metrics flag and scrape job"
-kubelet_flag="$(yq ea '. as $item ireduce ({}; . * $item) | .kubeletMetrics.enabled // false' \
-  "$own_chart/values.yaml" "$values_dir/monitoring.yaml")"
-kubelet_job="$(yq '.scrapeConfigs | has("kubelet-resource")' "$values_dir/prometheus.yaml")"
-[[ "$kubelet_flag" == "$kubelet_job" ]] ||
-  fail "kubeletMetrics.enabled is $kubelet_flag but Prometheus's kubelet-resource job present is $kubelet_job"
+if ! kubelet_flag="$(yq ea '. as $item ireduce ({}; . * $item) | .kubeletMetrics.enabled // false' \
+  "$own_chart/values.yaml" "$values_dir/monitoring.yaml")"; then
+  fail "can't read kubeletMetrics.enabled from the monitoring chart's values"
+# A job counts when it's there and not switched off with `enabled: false`.
+elif ! kubelet_job="$(yq '(.scrapeConfigs["kubelet-resource"] // null) != null and
+  .scrapeConfigs["kubelet-resource"].enabled != false' "$values_dir/prometheus.yaml")"; then
+  fail "can't read Prometheus's scrape jobs"
+elif [[ "$kubelet_flag" != "$kubelet_job" ]]; then
+  fail "kubeletMetrics.enabled is $kubelet_flag but Prometheus's kubelet-resource job enabled is $kubelet_job"
+fi
 
 # The local stack (compose.observability.yaml, P9-08) runs exactly the cluster's images.
 echo "== local stack images"
