@@ -116,8 +116,9 @@ check ([roadmap](../implementation-roadmap.md#phase-9-observability-69)).
   matching the audit log, enforced by the compactor; the volume is 5 GiB against about 55 MB
   of raw logs a month. `local-path` doesn't enforce sizes, so retention is the real limit.
 - **Privacy:** the logging rules already forbid request bodies, chat messages, tokens, cookies,
-  and personal data. P9-03 checks a day of collected logs for client IPs, cookies, and tokens
-  before retention is relied on. Loki is reachable only from Alloy, Grafana, Prometheus
+  and personal data. P9-03's check of a day of collected logs (2026-11-27) found no site
+  visitors' IPs, tokens, cookies, or chat text. The one client address was the operator's own
+  tailnet device in Grafana's request log, which the owner signed off on as operator access. Loki is reachable only from Alloy, Grafana, Prometheus
   (which reads Loki's own metrics), and other Loki pods (itself, through its Services).
 
 ## Metrics
