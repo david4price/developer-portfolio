@@ -20,7 +20,7 @@ import {
   type ChatTurn,
 } from './chat-session.store.js';
 import { newSessionId } from './chat-cookie.js';
-import { buildPrompt, RETRIEVAL_LIMIT, retrievalQuery } from './chat-prompt.js';
+import { buildPrompt, CHAT_OWNER_NAME, RETRIEVAL_LIMIT, retrievalQuery } from './chat-prompt.js';
 import { KNOWLEDGE_BASE, type KnowledgeBase } from './knowledge-base.js';
 import {
   AI_CONCURRENCY,
@@ -37,6 +37,7 @@ import {
 } from './message-guard.js';
 import { MAX_REPLY_LINKS, resolveNavigationLinks } from './navigation-links.js';
 import { withoutEmoji } from './reply-emoji.js';
+import { withoutIntroduction } from './reply-introduction.js';
 import {
   CHALLENGE_REPLAY_STORE,
   type ChallengeReplayStore,
@@ -153,6 +154,7 @@ export class ChatService {
     @Inject(CHALLENGE_REPLAY_STORE) private readonly challengeReplay: ChallengeReplayStore,
     @Inject(API_CONFIG) config: ApiConfig,
     private readonly metrics: ApiMetrics,
+    @Inject(CHAT_OWNER_NAME) private readonly owner: string,
   ) {
     this.limits = config.chat;
     // Screening has two budgets: waiting for the classifier, then scoring (P7-08).
@@ -268,10 +270,17 @@ export class ChatService {
 
       const query = retrievalQuery(session.history, question);
       const snippets = this.knowledge.search(query, RETRIEVAL_LIMIT);
-      const messages = buildPrompt(snippets, session.history, question, this.limits.assistantName);
+      const messages = buildPrompt(
+        snippets,
+        session.history,
+        question,
+        this.limits.assistantName,
+        this.owner,
+      );
       const { reply, links } = this.screenReply(
         requestId,
         query,
+        question,
         await this.generate(messages, signal, quota),
       );
 
@@ -291,16 +300,24 @@ export class ChatService {
   }
 
   /**
-   * Markers become validated links, then emoji are removed (the voice rules forbid them, but
-   * small models add them anyway), from link titles too. Both steps change text, which can join
-   * markup that wasn't there (`<🐶portfolio_data>`, `<[[x:y]]/portfolio_data>`) or split markup
-   * that was, so the guard screens the raw reply and the final form that is sent and stored.
-   * Withheld or empty replies become `FALLBACK_REPLY`, without links. A reply that explains how
-   * something works without the note's marker still links the note it drew on, and one about the
-   * owner the profile page (`sourceFor`).
+   * An opening self-introduction the visitor didn't ask for is dropped first (the chat window
+   * already greets them in the assistant's name), so no link outlives its text. Then markers
+   * become validated links and emoji are removed (the voice rules forbid them, but small models
+   * add them anyway), from link titles too. Each step changes text, which can join markup that
+   * wasn't there (`<🐶portfolio_data>`, `<[[x:y]]/portfolio_data>`) or split markup that was, so
+   * the guard screens the raw reply and the final form that is sent and stored. Withheld or
+   * empty replies become `FALLBACK_REPLY`, without links. A reply that explains how something
+   * works without the note's marker still links the note it drew on, and one about the owner
+   * the profile page (`sourceFor`).
    */
-  private screenReply(requestId: string, query: string, raw: string): ChatMessageResponse {
-    const resolved = resolveNavigationLinks(raw, this.knowledge);
+  private screenReply(
+    requestId: string,
+    query: string,
+    question: string,
+    raw: string,
+  ): ChatMessageResponse {
+    const introduced = withoutIntroduction(raw, this.limits.assistantName, question);
+    const resolved = resolveNavigationLinks(introduced, this.knowledge);
     const reply = withoutEmoji(resolved.reply);
     const rejection =
       this.guard.screenReply(raw) ?? (reply === raw ? undefined : this.guard.screenReply(reply));

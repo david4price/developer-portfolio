@@ -6,6 +6,7 @@ import { ApiMetrics } from '../../metrics/api-metrics.js';
 import { REDIS } from '../../redis/redis.module.js';
 import { CHAT_SESSION_STORE } from './chat-session.store.js';
 import { ChatController } from './chat.controller.js';
+import { CHAT_OWNER_NAME, ownerFirstName } from './chat-prompt.js';
 import { AI_LEASE_MS, ChatService } from './chat.service.js';
 import { ClassifierMessageGuard } from './classifier-message-guard.js';
 import { HeuristicMessageGuard } from './heuristic-message-guard.js';
@@ -46,6 +47,7 @@ import {
       provide: KNOWLEDGE_BASE,
       useFactory: () => new RegistryKnowledgeBase(registry, docNotes, profile),
     },
+    { provide: CHAT_OWNER_NAME, useFactory: () => ownerFirstName(profile.name) },
     {
       provide: MESSAGE_GUARD,
       inject: [API_CONFIG],
