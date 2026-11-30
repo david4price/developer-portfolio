@@ -6,8 +6,8 @@ The single checklist for this project. Start here when you pick the work back up
 
 _Last updated: 2026-11-26_
 
-**Current phase:** Phase 9, Observability (logs, metrics, Grafana, and alerts live; P9-03's
-privacy check, P9-06's quiet week, then P9-07). Phases 1–4, 7, and 8 are complete: the site and API are public,
+**Current phase:** Phase 9, Observability (6/9: logs, metrics, Grafana, and the local stack
+done; alerts live, ticking after P9-06's quiet week; then P9-07). Phases 1–4, 7, and 8 are complete: the site and API are public,
 hardened, autoscaled, backed up, measured, and proven to degrade gracefully, and a fresh clone
 runs with `pnpm bootstrap`. Still open: Phase 5's retrieval measurement (P5-10, then the
 conditional P5-11) waits for more projects, and Phase 6's P6-05 token rotation is due 2027-02-16.
@@ -16,12 +16,13 @@ P7-05 (TypeScript 7) is on the [watch list](#watch-list). Ready for new projects
 
 **Recently done**
 
+- **P9-03 and P9-05 done** (2026-11-27): a day of collected logs passed the privacy check (no
+  visitor addresses, tokens, cookies, or chat text), so logs (Loki, Alloy) and Grafana are done.
 - **P9-06 live and drilled** (PR #82, 2026-11-26): nine alert rules page the owner's chat bot.
   Every rule fired and resolved once in a drill (18 notifications, none failed); it ticks after a
   quiet week.
 - **P9-05 live** (PRs #79, #80, 2026-11-26): Grafana on the tailnet (port 8444) with four
   read-only dashboards, request ids that link to their log lines, and its admin password sealed.
-  It ticks with P9-03.
 - **P9-04 done** (PR #77, 2026-11-26): Prometheus and kube-state-metrics are live, scraping
   the API (its metrics opened to Prometheus alone), Loki, and Alloy; isolation and the public
   404 are verified.
@@ -307,11 +308,7 @@ P7-05 (TypeScript 7) is on the [watch list](#watch-list). Ready for new projects
 
 **Next up, in order**
 
-1. **P9-03** 🔒: Loki and Alloy are live and validated (2026-11-25); left is the privacy search of
-   a day of collected logs, scheduled for 2026-11-27
-   ([steps](deployment/kubernetes.md#monitoring-stack-phase-9-approval-required)). P9-05 ticks
-   with it (Grafana is live and validated).
-2. **P9-06** 🔒 Alerts: live and drilled (2026-11-26); ticks after a quiet week (2026-12-03).
+1. **P9-06** 🔒 Alerts: live and drilled (2026-11-26); ticks after a quiet week (2026-12-03).
    **P9-07** (_Needs:_ P9-06) follows, after the quiet week.
    - **Measurement source first:** Prometheus records no container memory or volume usage (no
      cAdvisor scrape, by design: it needs `nodes/proxy`), so P9-07 picks its source first, for
@@ -321,15 +318,16 @@ P7-05 (TypeScript 7) is on the [watch list](#watch-list). Ready for new projects
    - **Stop test:** stopping Prometheus fires API down as well as Monitoring broken (API down
      treats a failed query as firing), so that test must expect both, or API down's
      `execErrState` changes first.
-3. **P6-05** before 2027-02-16: rotate the Argo CD token. From 2027-02-02 the API warns in its
+2. **P6-05** before 2027-02-16: rotate the Argo CD token. From 2027-02-02 the API warns in its
    logs and the owner's homelab chat bot reminds daily; update the bot's expiry date after
    rotating.
-4. Owner content: more projects; then **P5-10**, and
+3. Owner content: more projects; then **P5-10**, and
    **P5-11** only if P5-10 shows keyword search missing paraphrased questions.
-5. [Watch list](#watch-list): **P7-05** (TypeScript 7) once typescript-eslint supports it.
+4. [Watch list](#watch-list): **P7-05** (TypeScript 7) once typescript-eslint supports it.
 
-**Branch in progress:** `docs/p9-06-drill` (records the alert drill). PRs #65 to #82 are merged;
-the whole monitoring stack is live, and P9-03's privacy check is scheduled for 2026-11-27.
+**Branch in progress:** `docs/p9-03-p9-05-done` (ticks P9-03 and P9-05). PRs #65 to #83 are
+merged; `feat/p9-07-kubelet-metrics` (P9-07's measurement source) is in review, and P9-06's quiet
+week runs to 2026-12-03.
 A local, unpushed `feat/p5-10-retrieval-eval` holds a parked draft of P5-10's measurement (43
 questions and a test harness), for when real content exists.
 Open every PR against `main`.
@@ -817,7 +815,7 @@ Read-only inventory of the reference host. Findings:
       local.md, the `add-project` and `db-migration` skills, and the package rules describe the
       new layout. Done 2026-11-22.
 
-## Phase 9: Observability (4/9)
+## Phase 9: Observability (6/9)
 
 Keep logs, keep metric history, and alert the owner, with Grafana's open-source stack in a
 `monitoring` namespace ([ADR 0004](architecture/adr-0004-observability-stack.md),
@@ -865,6 +863,22 @@ Every 🔒 task states its change, impact, validation, and rollback before it is
       `kubectl auth can-i` shows the Alloy account can't read Secrets or `exec`, and the API's
       Explorer account still can't read logs; a pod in another namespace can't reach Loki; and a
       day of collected logs holds no client IPs, cookies, tokens, or chat text.
+      Done 2026-11-27 (PRs #75, #76; live since 2026-11-25):
+
+      - **Validated live:** the reader Role, Alloy as non-root without host paths, a live request
+        id found in Loki, 30-day retention, the `can-i` checks, and Loki unreachable from another
+        namespace (2026-11-25).
+      - **Privacy check, 2026-11-27,** over 24 hours of `portfolio` and `monitoring`:
+        - **No IPv6 addresses, bearer tokens, or cookies.**
+        - **IPv4 matches were all infrastructure:** Cloudflare edge addresses in cloudflared's
+          tunnel lines, pod-network and node-LAN addresses, and grafana.com's servers (from
+          Grafana's plugin downloads, since turned off).
+        - **One tailnet address,** the owner's own device reaching Grafana through
+          `tailscale serve`, in Grafana's request log; not visitor data.
+        - **API lines** carry only method, route, status, duration, and request id; their
+          `/chat` mentions are start-up route registrations, so no chat text.
+        - **Health:** Alloy has had no push error since its one-time backfill.
+
 - [x] **P9-04** 🔒 Metrics: Prometheus and kube-state-metrics. _Needs:_ P9-02. _Done when:_
       `api.metrics.scrape.enabled` opens the API's metrics beyond loopback, with ingress on 9464
       from Prometheus only, `check-chart.sh` accepts that render and still fails any other host,
@@ -891,16 +905,15 @@ Every 🔒 task states its change, impact, validation, and rollback before it is
         so the bind is `0.0.0.0` ([ADR 0004](architecture/adr-0004-observability-stack.md),
         amended).
 
-- [ ] **P9-05** 🔒 Grafana on the tailnet. _Needs:_ P9-03, P9-04. _Done when:_ Grafana runs with
+- [x] **P9-05** 🔒 Grafana on the tailnet. _Needs:_ P9-03, P9-04. _Done when:_ Grafana runs with
       its admin password from a SealedSecret, anonymous access and sign-up off, usage reporting and
       update checks off; it is published only through `tailscale serve` (no Ingress, tunnel, or
       public hostname); data sources and the four dashboards (API, chat and AI, workloads, logs)
       are provisioned from Git with UI saves disabled; and a request id can be followed from a
       5xx on the API dashboard to its log lines.
-      Live and validated 2026-11-26 (PRs #79, #80; the owner ran `tailscale serve`). **Ticks once
-      its prerequisite P9-03 is done** (its privacy check of a day of logs, 2026-11-27), since the
-      Logs dashboard already shows those logs on the tailnet. Following a 5xx to its log lines is
-      proven in CI, as the done-when asks. Production has had no 5xx and forcing one would mean an
+      Done 2026-11-27, with its prerequisite P9-03 (live and validated 2026-11-26, PRs #79, #80;
+      the owner ran `tailscale serve`). Following a 5xx to its log lines is proven in CI, as the
+      done-when asks. Production has had no 5xx and forcing one would mean an
       outage, so following the first real one is a spot check for later, not a gate.
 
       What was validated:
