@@ -104,7 +104,7 @@
       "id": 3,
       "type": "stat",
       "title": "4xx share",
-      "description": "Client errors: bad input, not found, refused chat messages, rate limits.",
+      "description": "Client errors: bad input, not found, refused chat messages, rate limits. Abandoned requests (499) aren't counted.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -117,7 +117,7 @@
       },
       "targets": [
         {
-          "expr": "((sum(increase(http_request_duration_seconds_count{job=\"portfolio-api\", route!~\"/api/v1/health.*\", status_class=\"4xx\"}[24h])) or vector(0)) / sum(increase(http_request_duration_seconds_count{job=\"portfolio-api\", route!~\"/api/v1/health.*\"}[24h]))) or vector(0)",
+          "expr": "clamp_min((sum(increase(http_request_duration_seconds_count{job=\"portfolio-api\", route!~\"/api/v1/health.*\", status_class=\"4xx\"}[24h])) or vector(0)) - (sum(increase(http_client_disconnects_total{job=\"portfolio-api\"}[24h])) or vector(0)), 0) / clamp_min(sum(increase(http_request_duration_seconds_count{job=\"portfolio-api\", route!~\"/api/v1/health.*\"}[24h])), 1)",
           "range": false,
           "instant": true,
           "refId": "A",
@@ -161,7 +161,7 @@
       },
       "targets": [
         {
-          "expr": "((sum(increase(http_request_duration_seconds_count{job=\"portfolio-api\", route!~\"/api/v1/health.*\", status_class=\"5xx\"}[24h])) or vector(0)) / sum(increase(http_request_duration_seconds_count{job=\"portfolio-api\", route!~\"/api/v1/health.*\"}[24h]))) or vector(0)",
+          "expr": "(sum(increase(http_request_duration_seconds_count{job=\"portfolio-api\", route!~\"/api/v1/health.*\", status_class=\"5xx\"}[24h])) or vector(0)) / clamp_min(sum(increase(http_request_duration_seconds_count{job=\"portfolio-api\", route!~\"/api/v1/health.*\"}[24h])), 1)",
           "range": false,
           "instant": true,
           "refId": "A",
@@ -266,7 +266,7 @@
       "id": 7,
       "type": "timeseries",
       "title": "Requests per hour by route",
-      "description": "Busiest hours show as the tallest bars.",
+      "description": "One bar per hour; the busiest hours are the tallest.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -302,13 +302,14 @@
           }
         },
         "overrides": []
-      }
+      },
+      "interval": "1h"
     },
     {
       "id": 8,
       "type": "timeseries",
       "title": "Requests per hour by status",
-      "description": "",
+      "description": "One bar per hour. 4xx includes abandoned requests (499).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -344,7 +345,8 @@
           }
         },
         "overrides": []
-      }
+      },
+      "interval": "1h"
     },
     {
       "id": 9,
@@ -414,7 +416,8 @@
           "unit": "short"
         },
         "overrides": []
-      }
+      },
+      "interval": "1h"
     },
     {
       "id": 11,
@@ -456,7 +459,7 @@
           }
         },
         {
-          "expr": "sum by (route) (increase(http_request_duration_seconds_count{job=\"portfolio-api\", route!~\"/api/v1/health.*\", status_class=~\"4xx|5xx\"}[7d]))",
+          "expr": "sum by (route) (increase(http_request_duration_seconds_count{job=\"portfolio-api\", route!~\"/api/v1/health.*\", status_class=~\"4xx|5xx\"}[7d])) or (0 * sum by (route) (increase(http_request_duration_seconds_count{job=\"portfolio-api\", route!~\"/api/v1/health.*\"}[7d])))",
           "range": false,
           "instant": true,
           "format": "table",

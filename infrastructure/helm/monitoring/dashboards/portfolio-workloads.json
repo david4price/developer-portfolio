@@ -626,6 +626,17 @@
             "type": "prometheus",
             "uid": "prometheus"
           }
+        },
+        {
+          "expr": "max by (namespace, container) (kube_pod_container_resource_limits{namespace=~\"$namespace\", resource=\"cpu\"})",
+          "range": false,
+          "instant": true,
+          "format": "table",
+          "refId": "F",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
         }
       ],
       "transformations": [
@@ -644,7 +655,8 @@
               "Value #B": "Memory request",
               "Value #C": "Memory limit",
               "Value #D": "Peak CPU (cores)",
-              "Value #E": "CPU request (cores)"
+              "Value #E": "CPU request (cores)",
+              "Value #F": "CPU limit (cores)"
             }
           }
         }
@@ -667,7 +679,7 @@
           {
             "matcher": {
               "id": "byRegexp",
-              "options": "^(Peak CPU \\(cores\\)|CPU request \\(cores\\))$"
+              "options": "^(Peak CPU \\(cores\\)|CPU request \\(cores\\)|CPU limit \\(cores\\))$"
             },
             "properties": [
               {

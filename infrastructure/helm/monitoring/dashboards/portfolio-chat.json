@@ -148,7 +148,7 @@
       "id": 4,
       "type": "stat",
       "title": "Messages refused (24h)",
-      "description": "Messages that got no answer: screening, quotas, a busy session, or the AI unavailable (reasons below).",
+      "description": "Messages that got no answer: screening, quotas, a busy session, invalid input, or the AI unavailable (reasons below). Messages the visitor abandoned (499) aren't counted.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -161,7 +161,7 @@
       },
       "targets": [
         {
-          "expr": "sum(increase(http_request_duration_seconds_count{job=\"portfolio-api\", route=\"/api/v1/chat/messages\", status_class=~\"4xx|5xx\"}[24h])) or vector(0)",
+          "expr": "clamp_min((sum(increase(http_request_duration_seconds_count{job=\"portfolio-api\", route=\"/api/v1/chat/messages\", status_class=~\"4xx|5xx\"}[24h])) or vector(0)) - (sum(increase(http_client_disconnects_total{job=\"portfolio-api\"}[24h])) or vector(0)), 0)",
           "range": false,
           "instant": true,
           "refId": "A",
@@ -264,13 +264,14 @@
           "unit": "short"
         },
         "overrides": []
-      }
+      },
+      "interval": "1h"
     },
     {
       "id": 7,
       "type": "timeseries",
       "title": "Why messages were refused",
-      "description": "Chat-related error codes per hour: message_rejected (screening), rate_limited (quotas), chat_busy (one message at a time), challenge_* (verification), ai_* (the model).",
+      "description": "Chat-related error codes per hour: message_rejected (screening), bad_request and message_too_long (invalid input), rate_limited (quotas, any route), chat_busy (one message at a time), ai_* (the model), internal_error and not_ready (the API). challenge_* and chat_session_required come from starting a session, not from messages.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -283,7 +284,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (code) (increase(api_errors_total{job=\"portfolio-api\", code=~\"chat_busy|chat_session_required|message_rejected|message_too_long|rate_limited|challenge_failed|challenge_unavailable|ai_disabled|ai_overloaded|ai_unavailable\"}[1h]))",
+          "expr": "sum by (code) (increase(api_errors_total{job=\"portfolio-api\", code=~\"bad_request|chat_busy|chat_session_required|message_rejected|message_too_long|rate_limited|challenge_failed|challenge_unavailable|ai_disabled|ai_overloaded|ai_unavailable|internal_error|not_ready\"}[1h]))",
           "range": true,
           "instant": false,
           "legendFormat": "{{code}}",
@@ -299,7 +300,8 @@
           "unit": "short"
         },
         "overrides": []
-      }
+      },
+      "interval": "1h"
     },
     {
       "id": 8,
