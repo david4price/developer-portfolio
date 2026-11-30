@@ -310,9 +310,10 @@ P7-05 (TypeScript 7) is on the [watch list](#watch-list). Ready for new projects
 
 1. **P9-06** 🔒 Alerts: live and drilled (2026-11-26); ticks after a quiet week (2026-12-03).
    **P9-07** (_Needs:_ P9-06) follows, after the quiet week.
-   - **Measurement source first:** Prometheus records no container memory or volume usage (no
-     cAdvisor scrape, by design: it needs `nodes/proxy`), so P9-07 picks its source first, for
-     example metrics-server samples (`kubectl top`) and the volumes' sizes on the host.
+   - **Measurement source** (owner's choice, 2026-11-26): the kubelet's `/metrics/resource`,
+     through one narrow ClusterRole (`nodes/metrics`), which amends ADR 0004's no-ClusterRole
+     rule. It's built on the local `feat/p9-07-kubelet-metrics`, with review fixes still to do.
+     Volume sizes come from `du` on the host.
    - **Load test:** P7-02's load stayed far below every alert threshold, but any page or OOM kill
      during the quiet week would void it, so the k6 run waits too.
    - **Stop test:** stopping Prometheus fires API down as well as Monitoring broken (API down
@@ -862,7 +863,9 @@ Every 🔒 task states its change, impact, validation, and rollback before it is
       host paths; a request id from a live request is found in Loki; retention is 30 days;
       `kubectl auth can-i` shows the Alloy account can't read Secrets or `exec`, and the API's
       Explorer account still can't read logs; a pod in another namespace can't reach Loki; and a
-      day of collected logs holds no client IPs, cookies, tokens, or chat text.
+      day of collected logs holds no site visitors' IPs, cookies, tokens, or chat text (the
+      operator's own tailnet address in Grafana's request log is expected; wording made explicit
+      with the owner's sign-off, 2026-11-30).
       Done 2026-11-27 (PR #75; live since 2026-11-25):
 
       - **Validated live:** the reader Role, Alloy as non-root without host paths, a live request
@@ -874,13 +877,14 @@ Every 🔒 task states its change, impact, validation, and rollback before it is
           tunnel lines, pod-network and node-LAN addresses, and grafana.com's servers (from
           Grafana's plugin downloads, since turned off).
         - **One tailnet address,** the owner's own device reaching Grafana through
-          `tailscale serve`, in Grafana's request log. The done-when's "client IPs" means site
-          visitors' addresses; this is the operator's access to a tailnet-only tool, recorded
-          here rather than counted as a leak. Turning off Grafana's request logging would
-          remove it.
+          `tailscale serve`, in Grafana's request log: operator access to a tailnet-only tool,
+          not visitor data. The owner signed off on this (2026-11-30), and the done-when now
+          says so.
         - **API lines** carry only method, route, status, duration, and request id; their
           `/chat` mentions are start-up route registrations, so no chat text.
         - **Health:** Alloy has had no push error since its one-time backfill.
+      - **Retention:** 30 days as configured, which is what the done-when checks. The owner's
+        confirmation of 30 days as policy stays open under "Waiting on the owner".
 
 - [x] **P9-04** 🔒 Metrics: Prometheus and kube-state-metrics. _Needs:_ P9-02. _Done when:_
       `api.metrics.scrape.enabled` opens the API's metrics beyond loopback, with ingress on 9464
