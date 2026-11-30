@@ -28,13 +28,15 @@ fail() {
   failures=$((failures + 1))
 }
 
-# The project: no cluster-scoped kinds, one destination, and the kinds its Applications may create.
-[[ "$(yq '.spec.clusterResourceWhitelist | length' "$project")" == 0 ]] ||
-  fail "the monitoring project must allow no cluster-scoped kinds"
+# The project: one destination, the kinds its Applications may create, and one cluster-scoped
+# exception (P9-07): ClusterRole and ClusterRoleBinding, for the kubelet metrics reader alone.
+[[ "$(yq -o=json -I=0 '[.spec.clusterResourceWhitelist[] | .group + "/" + .kind] | sort' "$project")" == \
+  '["rbac.authorization.k8s.io/ClusterRole","rbac.authorization.k8s.io/ClusterRoleBinding"]' ]] ||
+  fail "the monitoring project may allow only ClusterRole and ClusterRoleBinding cluster-wide"
 [[ "$(yq -o=json -I=0 '[.spec.destinations[] | .server + " " + .namespace]' "$project")" == \
   "[\"https://kubernetes.default.svc $namespace\"]" ]] ||
   fail "the monitoring project's only destination must be the $namespace namespace"
-allowed_kinds="$(yq '.spec.namespaceResourceWhitelist[] | .group + "/" + .kind' "$project")"
+allowed_kinds="$(yq '(.spec.namespaceResourceWhitelist + .spec.clusterResourceWhitelist)[] | .group + "/" + .kind' "$project")"
 source_repos="$(yq '.spec.sourceRepos[]' "$project")"
 
 # to_json: the YAML documents on stdin as one JSON array (yq converts; jq evaluates, since yq's
@@ -117,10 +119,12 @@ check_manifests() {
   fi
   # q <jq filter>: one result per line; a failing filter is a failure, never an empty pass.
   q() {
-    jq -r "$1" <<<"$json" || { fail "$name: query failed: $1"; echo "query failed"; }
+    local flags=-r
+    [[ "$1" == -c ]] && { flags=-c; shift; }
+    jq "$flags" "$1" <<<"$json" || { fail "$name: query failed: $1"; echo "query failed"; }
   }
 
-  # Only kinds the project allows (so no ClusterRole, Ingress, or Secret), all in the namespace.
+  # Only kinds the project allows (no Ingress or Secret; ClusterRole only as checked below).
   for kind in $(q '.[] | (.apiVersion | sub("/?v[0-9][^/]*$"; "")) + "/" + .kind' | sort -u); do
     grep -qxF "$kind" <<<"$allowed_kinds" ||
       fail "$name renders $kind, which the monitoring project doesn't allow"
@@ -150,6 +154,19 @@ check_manifests() {
   q "$containers"' | .image' >>"$work/images"
 
   check_contract "$name" "$json"
+
+  # Cluster-wide RBAC only from this repository's chart, and only the kubelet metrics reader.
+  found="$(q '.[] | select(.kind == "ClusterRole" or .kind == "ClusterRoleBinding") | .kind + "/" + .metadata.name')"
+  if [[ -n "$found" && "$name" != monitoring && "$name" != *-values.yaml ]]; then
+    fail "$name renders cluster-wide RBAC ($found); only the monitoring chart may"
+  elif [[ -n "$found" ]]; then
+    [[ "$(q -c '[.[] | select(.kind == "ClusterRole" or .kind == "ClusterRoleBinding") |
+      {kind, name: .metadata.name, rules, roleRef, subjects, aggregationRule,
+       aggregate: ([(.metadata.labels // {}) | keys[] | select(test("aggregate-to"))] | if length == 0 then null else . end)} |
+      with_entries(select(.value != null))] |
+      sort_by(.kind)')" == '[{"kind":"ClusterRole","name":"monitoring-kubelet-metrics-reader","rules":[{"apiGroups":[""],"resources":["nodes"],"verbs":["list","watch"]},{"apiGroups":[""],"resources":["nodes/metrics"],"verbs":["get"]}]},{"kind":"ClusterRoleBinding","name":"monitoring-kubelet-metrics-reader","roleRef":{"apiGroup":"rbac.authorization.k8s.io","kind":"ClusterRole","name":"monitoring-kubelet-metrics-reader"},"subjects":[{"kind":"ServiceAccount","name":"prometheus-server","namespace":"monitoring"}]}]' ]] ||
+      fail "$name: the only cluster-wide RBAC is the kubelet metrics reader (nodes list/watch, nodes/metrics get, bound to prometheus-server, no aggregationRule or aggregate-to labels)"
+  fi
 }
 
 shopt -s nullglob
@@ -328,6 +345,20 @@ if [[ -n "$mounted_secret" ]]; then
     fail "grafana.yaml mounts the contact point Secret '$mounted_secret', which isn't sealed in secrets/"
   [[ "$(jq -r '.[] | select(.secret) | .secret.optional // false' <<<"$projected")" == true ]] ||
     fail "the contact point Secret must be optional, so Grafana starts without it"
+fi
+
+# The kubelet metrics reader (P9-07) and Prometheus's kubelet-resource job go together: the job
+# without the grant would fail forever, and the grant without the job would be unused access.
+echo "== kubelet metrics flag and scrape job"
+if ! kubelet_flag="$(yq ea '. as $item ireduce ({}; . * $item) | .kubeletMetrics.enabled // false' \
+  "$own_chart/values.yaml" "$values_dir/monitoring.yaml")"; then
+  fail "can't read kubeletMetrics.enabled from the monitoring chart's values"
+# A job counts when it's there and not switched off with `enabled: false`.
+elif ! kubelet_job="$(yq '(.scrapeConfigs["kubelet-resource"] // null) != null and
+  .scrapeConfigs["kubelet-resource"].enabled != false' "$values_dir/prometheus.yaml")"; then
+  fail "can't read Prometheus's scrape jobs"
+elif [[ "$kubelet_flag" != "$kubelet_job" ]]; then
+  fail "kubeletMetrics.enabled is $kubelet_flag but Prometheus's kubelet-resource job enabled is $kubelet_job"
 fi
 
 # The local stack (compose.observability.yaml, P9-08) runs exactly the cluster's images.

@@ -100,6 +100,34 @@ scrapeConfigs:
         target_label: namespace
       - source_labels: [__meta_kubernetes_pod_name]
         target_label: pod
+  # P9-07: the kubelet's per-container memory and CPU, for portfolio and monitoring only. (Its
+  # PVC volume stats report the node's whole filesystem for local-path volumes, so they aren't
+  # scraped; volume sizes are measured on the host.) It verifies the kubelet's certificate (signed by the cluster CA, valid for the node IP)
+  # and authenticates with this pod's token (ClusterRole: get on nodes/metrics, nothing more).
+  kubelet-resource:
+    scheme: https
+    metrics_path: /metrics/resource
+    authorization:
+      credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    tls_config:
+      ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+    kubernetes_sd_configs:
+      - role: node
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_node_address_InternalIP]
+        regex: (.+)
+        replacement: $1:10250
+        target_label: __address__
+      - source_labels: [__meta_kubernetes_node_name]
+        target_label: node
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: container_memory_working_set_bytes|container_cpu_usage_seconds_total|node_memory_working_set_bytes|node_cpu_usage_seconds_total
+        action: keep
+      # Node-wide series have no namespace; containers only from the two namespaces.
+      - source_labels: [namespace]
+        regex: (portfolio|monitoring)?
+        action: keep
   kube-state-metrics:
     static_configs:
       - targets: [kube-state-metrics.monitoring.svc:8080]

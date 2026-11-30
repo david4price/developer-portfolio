@@ -1,6 +1,7 @@
 # Phase 9 monitoring (ADR 0004): each chart repository and this one listed explicitly, one
-# destination namespace, and no cluster-scoped kinds. The upstream charts render no RBAC; the
-# Roles come from this repository's charts. `pnpm helm:check` checks that every Application in
+# destination namespace, and one cluster-scoped exception: the ClusterRole and binding that let
+# Prometheus read the kubelet's metrics (P9-07; get on nodes/metrics, never nodes/proxy). The
+# upstream charts render no RBAC; the Roles come from this repository's charts. `pnpm helm:check` checks that every Application in
 # infrastructure/argocd/monitoring stays inside this project.
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
@@ -17,7 +18,12 @@ spec:
   destinations:
     - server: https://kubernetes.default.svc
       namespace: monitoring
-  clusterResourceWhitelist: []
+  # Only the monitoring chart's kubelet metrics reader; pnpm helm:check compares it exactly.
+  clusterResourceWhitelist:
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRole
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRoleBinding
   namespaceResourceWhitelist:
     - group: apps
       kind: Deployment
