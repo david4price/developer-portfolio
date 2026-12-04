@@ -280,8 +280,9 @@ Grafana-managed rules in `infrastructure/helm/monitoring/alerts/portfolio.json` 
 alerts": eight rules in a group evaluated every minute, the Argo CD token rule hourly), provisioned with UI edits disabled. Each has a
 severity, a summary, a link to its dashboard, and a runbook link (`docs/operations/runbooks.md`,
 written in P9-09). Thresholds are starting points that P9-06 tunes against real traffic. Without
-data, a rule stays OK, except API down and Monitoring broken, which treat silence (and query
-errors) as firing.
+data, a rule stays OK, except API down and Monitoring broken, which treat silence as firing. When
+a rule's query fails (its data source is down), it keeps its last state; only Monitoring broken
+fires, so a Prometheus or Loki outage pages once rather than as a `DatasourceError` per rule.
 
 | Alert                  | Source     | Condition (starting point)                                                                                                                                                                            |
 | ---------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

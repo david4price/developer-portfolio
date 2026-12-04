@@ -51,7 +51,7 @@
             }
           ],
           "noDataState": "Alerting",
-          "execErrState": "Alerting",
+          "execErrState": "KeepLast",
           "for": "5m",
           "isPaused": false,
           "labels": {
@@ -109,7 +109,7 @@
             }
           ],
           "noDataState": "OK",
-          "execErrState": "Error",
+          "execErrState": "KeepLast",
           "for": "3m",
           "isPaused": false,
           "labels": {
@@ -167,7 +167,7 @@
             }
           ],
           "noDataState": "OK",
-          "execErrState": "Error",
+          "execErrState": "KeepLast",
           "for": "0s",
           "isPaused": false,
           "labels": {
@@ -225,7 +225,7 @@
             }
           ],
           "noDataState": "OK",
-          "execErrState": "Error",
+          "execErrState": "KeepLast",
           "for": "15m",
           "isPaused": false,
           "labels": {
@@ -283,7 +283,7 @@
             }
           ],
           "noDataState": "OK",
-          "execErrState": "Error",
+          "execErrState": "KeepLast",
           "for": "0s",
           "isPaused": false,
           "labels": {
@@ -341,7 +341,7 @@
             }
           ],
           "noDataState": "OK",
-          "execErrState": "Error",
+          "execErrState": "KeepLast",
           "for": "0s",
           "isPaused": false,
           "labels": {
@@ -398,7 +398,7 @@
             }
           ],
           "noDataState": "OK",
-          "execErrState": "Error",
+          "execErrState": "KeepLast",
           "for": "0s",
           "isPaused": false,
           "labels": {
@@ -521,7 +521,7 @@
             }
           ],
           "noDataState": "OK",
-          "execErrState": "Error",
+          "execErrState": "KeepLast",
           "for": "0s",
           "isPaused": false,
           "labels": {
