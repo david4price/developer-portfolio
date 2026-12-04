@@ -315,14 +315,10 @@ P7-05 (TypeScript 7) is on the [watch list](#watch-list). Ready for new projects
 
 1. **P9-07** 🔒 Capacity and failure checks, now that P9-06 is done; **P9-09** (runbooks) can
    run beside it.
-   - **Measurement source** (owner's choice, 2026-11-26): the kubelet's `/metrics/resource`,
-     through one narrow ClusterRole (`nodes/metrics`, ADR 0004 amended), on
-     `feat/p9-07-kubelet-metrics`. The week of memory and CPU readings starts once it's live.
-     Volume sizes come from `du` on the host at the start and end, because `local-path` volumes
-     report the node's filesystem.
-   - **Load test:** a k6 run like P7-02's; it waited for the quiet week, which is over.
-   - **Stop test:** stopping Prometheus or Loki should page Monitoring broken alone; every other
-     rule keeps its last state when its query fails (`execErrState: KeepLast`, 2026-12-04).
+   - **Done 2026-12-04:** the k6 run and the Prometheus and Loki stop tests (see P9-07).
+   - **Left:** the end-of-week volume readings (2026-12-07; `du` on the host, because
+     `local-path` volumes report the node's filesystem), then requests and limits from the
+     week's memory and CPU, Grafana first.
 2. **P6-05** before 2027-02-16: rotate the Argo CD token. From 2027-02-02 the API warns in its
    logs and the owner's homelab chat bot reminds daily; update the bot's expiry date after
    rotating.
@@ -330,8 +326,8 @@ P7-05 (TypeScript 7) is on the [watch list](#watch-list). Ready for new projects
    **P5-11** only if P5-10 shows keyword search missing paraphrased questions.
 4. [Watch list](#watch-list): **P7-05** (TypeScript 7) once typescript-eslint supports it.
 
-**Branch in progress:** `feat/p9-07-kubelet-metrics` (container memory and CPU from the kubelet, for
-P9-07's week of measurements). PRs #65 to #87 are merged.
+**Branch in progress:** `docs/p9-07-readings`, local until the end-of-week readings (the owner's
+choice: one PR for P9-07's results). PRs #65 to #90 are merged.
 A local, unpushed `feat/p5-10-retrieval-eval` holds a parked draft of P5-10's measurement (43
 questions and a test harness), for when real content exists.
 Open every PR against `main`.
@@ -1004,8 +1000,24 @@ Every 🔒 task states its change, impact, validation, and rollback before it is
         | Redis                      | 8.8 MB  | 1 GiB |
         | Grafana                    | 1.8 MB  | 1 GiB |
 
-      - **Still to do:** the end-of-week readings, the k6 run and the Loki and Prometheus stop
-        tests after P9-06's quiet week, then requests and limits from the measurements.
+      - **k6 run** (2026-12-04, [load testing](operations/load-testing.md#with-monitoring-p9-07)):
+        P7-02's read path at 10–200 requests a second, no errors, p95 at most 4.8 ms, node at
+        most 13% CPU, and the API scaled 1 → 2 → 1. The monitoring stack barely moved: Alloy
+        peaked at 51m and 101 MiB, Loki at 137 MiB, Prometheus at 114 MiB, Grafana at 293 MiB.
+        No alert changed state.
+      - **Stop tests** (2026-12-04, 20 minutes each, Argo CD auto-sync paused for the one
+        Application, then restored): with Prometheus (12:46–13:06 UTC) and then Loki
+        (13:08–13:29) scaled to zero, the site and three API routes answered `200` on all 39
+        probes each, and the chat replied to the owner. Only Monitoring broken paged, 15
+        minutes in (its wait), and resolved; the other rules held their state (`KeepLast`,
+        PRs #89 and #90).
+      - **Found:** a Loki outage loses logs. Alloy retries a batch for a few minutes, then drops
+        it ("no retries left, dropping data"): Loki has no lines for 13:10–13:21 and only some
+        for 13:22–13:29. Accepted and documented
+        ([logs](architecture/observability.md#logs)) rather than adding Alloy's experimental
+        write-ahead log and a volume for it.
+      - **Still to do:** the end-of-week readings, then requests and limits from the
+        measurements.
 
 - [x] **P9-08** Local stack. _Needs:_ P9-02. _Done when:_ an opt-in `compose.observability.yaml`
       runs the same images, dashboards, and rules against the local API (ports on `127.0.0.1`, the

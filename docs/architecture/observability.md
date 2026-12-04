@@ -118,6 +118,12 @@ check ([roadmap](../implementation-roadmap.md#phase-9-observability-79)).
   visitors' IPs, tokens, cookies, or chat text. The one client address was the operator's own
   tailnet device in Grafana's request log, which the owner signed off on as operator access. Loki is reachable only from Alloy, Grafana, Prometheus
   (which reads Loki's own metrics), and other Loki pods (itself, through its Services).
+- **Outages lose logs (P9-07, 2026-12-04):** Alloy keeps no copy on disk. While Loki is down it
+  retries each batch for a few minutes, then drops it ("final error sending batch, no retries
+  left, dropping data"). A 20-minute stop left no lines for its first 12 minutes and only some
+  for the rest. Accepted: logs here are for debugging, not records, and Monitoring broken pages
+  within 15 minutes. Alloy's write-ahead log would close the gap, but it's experimental and needs
+  its own volume.
 
 ## Metrics
 
@@ -357,3 +363,7 @@ Prometheus's figures include its config reloader (5m, 16Mi, limit 32Mi).
 That's about 900 MiB requested and 1.8 GiB at most, on a node with roughly 24 GiB available.
 Loki sets `GOMEMLIMIT` to 85% of its limit. Disk: two 5 GiB `local-path` volumes (Loki,
 Prometheus) and 1 GiB for Grafana.
+
+Peaks during P9-07's k6 run (2026-12-04, up to 200 API requests a second), all well inside the
+limits: Grafana 41m and 293 MiB, Loki 20m and 137 MiB, Prometheus 14m and 114 MiB, Alloy 51m and
+101 MiB, kube-state-metrics 3m and 18 MiB.
