@@ -2,7 +2,7 @@
 
 **Status: Proposed.** The plan for [ADR 0004](adr-0004-observability-stack.md). Each section
 becomes **Confirmed** when the Phase 9 task that builds it is done
-([roadmap](../implementation-roadmap.md#phase-9-observability-69)).
+([roadmap](../implementation-roadmap.md#phase-9-observability-79)).
 
 **Confirmed:**
 
@@ -14,13 +14,9 @@ becomes **Confirmed** when the Phase 9 task that builds it is done
   - **Metrics (P9-04):** Prometheus and kube-state-metrics, with the API's metrics opened to
     Prometheus alone.
   - **Grafana (P9-05):** on the tailnet with its dashboards.
+  - **Alerts (P9-06):** provisioned, drilled, and quiet for a week; they page the owner.
 - **In CI (P9-08):** the local Compose stack (`compose.observability.yaml`), never started on
   the reference host.
-
-**Proposed until its task is done** (applied and validated, but not yet Confirmed):
-
-- **Alerts (P9-06)** are provisioned and page the owner; each rule fired and resolved once in a
-  drill. P9-06 is done after a quiet week (2026-12-03).
 
 **Proposed:** capacity and failure checks (P9-07), and the runbooks and final documentation
 (P9-09).
@@ -102,7 +98,7 @@ on purpose.
 ## Logs
 
 **Confirmed (P9-03, 2026-11-27):** live, validated, and a day of collected logs passed the privacy
-check ([roadmap](../implementation-roadmap.md#phase-9-observability-69)).
+check ([roadmap](../implementation-roadmap.md#phase-9-observability-79)).
 
 - **Collection:** one Alloy Deployment (not a DaemonSet) with `discovery.kubernetes` and
   `loki.source.kubernetes`. It reads logs through the API server, so it needs no root, no
@@ -126,7 +122,7 @@ check ([roadmap](../implementation-roadmap.md#phase-9-observability-69)).
 ## Metrics
 
 **Confirmed (P9-04, 2026-11-26):** live and validated
-([roadmap](../implementation-roadmap.md#phase-9-observability-69)).
+([roadmap](../implementation-roadmap.md#phase-9-observability-79)).
 
 - **Scrape path:** the chart gains `api.metrics.scrape.enabled`. When it is on, the API sets
   `API_METRICS_HOST` to `0.0.0.0` (no code change, since the setting is already a host string),
@@ -218,7 +214,7 @@ check ([roadmap](../implementation-roadmap.md#phase-9-observability-69)).
 
 **Confirmed (P9-05, 2026-11-27):** access, the admin password, storage, data sources, and
 dashboards are validated on the tailnet; following a 5xx to its log lines is proven in CI
-([roadmap](../implementation-roadmap.md#phase-9-observability-69)). Alert rules: see
+([roadmap](../implementation-roadmap.md#phase-9-observability-79)). Alert rules: see
 [Alerts](#alerts).
 
 - **Access:** a ClusterIP Service only, published on the tailnet with `tailscale serve` on HTTPS
@@ -276,9 +272,9 @@ dashboards are validated on the tailnet; following a 5xx to its log lines is pro
 
 ## Alerts
 
-**Proposed until P9-06 is done** (applied and drilled, 2026-11-26): each rule fired and resolved
-once in a drill, and all 18 notifications reached the owner. The thresholds are confirmed after a
-quiet week.
+**Confirmed** (P9-06, 2026-12-04): each rule fired and resolved once in a drill (2026-11-26), all
+18 notifications reached the owner, and the thresholds sent nothing in the quiet week that
+followed.
 
 Grafana-managed rules in `infrastructure/helm/monitoring/alerts/portfolio.json` (folder "Portfolio
 alerts": eight rules in a group evaluated every minute, the Argo CD token rule hourly), provisioned with UI edits disabled. Each has a

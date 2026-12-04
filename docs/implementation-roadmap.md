@@ -4,10 +4,10 @@ The single checklist for this project. Start here when you pick the work back up
 
 ## ▶ Resume Here
 
-_Last updated: 2026-11-30_
+_Last updated: 2026-12-04_
 
-**Current phase:** Phase 9, Observability (6/9: logs, metrics, Grafana, and the local stack
-done; alerts live, ticking after P9-06's quiet week; then P9-07). Phases 1–4, 7, and 8 are complete: the site and API are public,
+**Current phase:** Phase 9, Observability (7/9: logs, metrics, Grafana, alerts, and the local
+stack done; next P9-07's capacity and failure checks, and P9-09's runbooks). Phases 1–4, 7, and 8 are complete: the site and API are public,
 hardened, autoscaled, backed up, measured, and proven to degrade gracefully, and a fresh clone
 runs with `pnpm bootstrap`. Still open: Phase 5's retrieval measurement (P5-10, then the
 conditional P5-11) waits for more projects, and Phase 6's P6-05 token rotation is due 2027-02-16.
@@ -16,6 +16,11 @@ P7-05 (TypeScript 7) is on the [watch list](#watch-list). Ready for new projects
 
 **Recently done**
 
+- **P9-06 done** (2026-12-04): the quiet week (2026-11-26 to 12-03) sent nothing; two rules went
+  Pending for a few minutes on 11-30 and cleared without paging. On 12-04 a power cut at the
+  owner's home took the network down for about four minutes (the server stayed up): cluster DNS
+  and the K3s API failed, cloudflared and kube-state-metrics restarted, and Crash loop paged
+  correctly twice.
 - **P9-03 and P9-05 done** (2026-11-27): a day of collected logs passed the privacy check (no
   visitor addresses, tokens, cookies, or chat text), so logs (Loki, Alloy) and Grafana are done.
 - **P9-06 live and drilled** (PR #82, 2026-11-26): nine alert rules page the owner's chat bot.
@@ -308,15 +313,14 @@ P7-05 (TypeScript 7) is on the [watch list](#watch-list). Ready for new projects
 
 **Next up, in order**
 
-1. **P9-06** 🔒 Alerts: live and drilled (2026-11-26); ticks after a quiet week (2026-12-03).
-   **P9-07** (_Needs:_ P9-06) follows, after the quiet week.
+1. **P9-07** 🔒 Capacity and failure checks, now that P9-06 is done; **P9-09** (runbooks) can
+   run beside it.
    - **Measurement source** (owner's choice, 2026-11-26): the kubelet's `/metrics/resource`,
      through one narrow ClusterRole (`nodes/metrics`, ADR 0004 amended), on
      `feat/p9-07-kubelet-metrics`. The week of memory and CPU readings starts once it's live.
      Volume sizes come from `du` on the host at the start and end, because `local-path` volumes
      report the node's filesystem.
-   - **Load test:** P7-02's load stayed far below every alert threshold, but any page or OOM kill
-     during the quiet week would void it, so the k6 run waits too.
+   - **Load test:** a k6 run like P7-02's; it waited for the quiet week, which is over.
    - **Stop test:** stopping Prometheus fires API down as well as Monitoring broken (API down
      treats a failed query as firing), so that test must expect both, or API down's
      `execErrState` changes first.
@@ -328,7 +332,7 @@ P7-05 (TypeScript 7) is on the [watch list](#watch-list). Ready for new projects
 4. [Watch list](#watch-list): **P7-05** (TypeScript 7) once typescript-eslint supports it.
 
 **Branch in progress:** `feat/p9-07-kubelet-metrics` (container memory and CPU from the kubelet, for
-P9-07's week of measurements). PRs #65 to #84 are merged; P9-06's quiet week runs to 2026-12-03.
+P9-07's week of measurements). PRs #65 to #87 are merged.
 A local, unpushed `feat/p5-10-retrieval-eval` holds a parked draft of P5-10's measurement (43
 questions and a test harness), for when real content exists.
 Open every PR against `main`.
@@ -816,7 +820,7 @@ Read-only inventory of the reference host. Findings:
       local.md, the `add-project` and `db-migration` skills, and the package rules describe the
       new layout. Done 2026-11-22.
 
-## Phase 9: Observability (6/9)
+## Phase 9: Observability (7/9)
 
 Keep logs, keep metric history, and alert the owner, with Grafana's open-source stack in a
 `monitoring` namespace ([ADR 0004](architecture/adr-0004-observability-stack.md),
@@ -941,14 +945,19 @@ Every 🔒 task states its change, impact, validation, and rollback before it is
         NetworkPolicy, now off, PR #80), and that `tailscale serve` on the node needs no ingress
         rule (K3s admits the node's own traffic).
 
-- [ ] **P9-06** 🔒 Alerts. _Needs:_ P9-05 and the owner's contact point. _Done when:_ the nine
+- [x] **P9-06** 🔒 Alerts. _Needs:_ P9-05 and the owner's contact point. _Done when:_ the nine
       rules in the [plan](architecture/observability.md#alerts) are provisioned from Git; the
       contact point comes entirely from a SealedSecret (nothing about it in Git); each rule has
       fired and resolved once in a drill (scale the API to zero, fail a test backup Job, log a
       test error line, or lower a threshold for a test) and the owner received it; thresholds are
       tuned so a normal week sends nothing.
-      Live 2026-11-26 (PR #82). **Ticks after a quiet week** (no notification until 2026-12-03);
-      a rule that pages without cause is tuned first. Done so far:
+      Done 2026-12-04: live 2026-11-26 (PR #82), then a quiet week to 2026-12-03 with no
+      notification and no threshold changed.
+
+      - **Quiet week:** Monitoring broken (1 minute) and API slow (4 minutes) went Pending on
+        11-30 and cleared before their wait ran out. On 12-04 a few minutes' power cut at the
+        owner's home broke cluster DNS and the K3s API; Crash loop paged twice (cloudflared and
+        kube-state-metrics restarted), correctly.
 
       - **Provisioned:** the nine rules in "Portfolio alerts" (eight every minute,
         `argocd-token` hourly); the `owner` contact point (the owner's chat bot) and its policy
