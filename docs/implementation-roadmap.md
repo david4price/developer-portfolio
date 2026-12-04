@@ -321,9 +321,8 @@ P7-05 (TypeScript 7) is on the [watch list](#watch-list). Ready for new projects
      Volume sizes come from `du` on the host at the start and end, because `local-path` volumes
      report the node's filesystem.
    - **Load test:** a k6 run like P7-02's; it waited for the quiet week, which is over.
-   - **Stop test:** stopping Prometheus fires API down as well as Monitoring broken (API down
-     treats a failed query as firing), so that test must expect both, or API down's
-     `execErrState` changes first.
+   - **Stop test:** stopping Prometheus or Loki should page Monitoring broken alone; every other
+     rule keeps its last state when its query fails (`execErrState: KeepLast`, 2026-12-04).
 2. **P6-05** before 2027-02-16: rotate the Argo CD token. From 2027-02-02 the API warns in its
    logs and the owner's homelab chat bot reminds daily; update the bot's expiry date after
    rotating.
