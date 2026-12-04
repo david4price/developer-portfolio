@@ -175,3 +175,34 @@ stack built from the change:
 A rejected message now costs about 0.5 ms of CPU, against 10–100 ms before, and nothing
 unscored reaches the model. A client that resends without pause still keeps a CPU busy, but so it
 would on any endpoint: that limit belongs at the edge (Cloudflare, before the tunnel), **P7-09**.
+
+## With monitoring (P9-07)
+
+Stage 1 again on 2026-12-04, with Phase 9's monitoring stack live and its resource use sampled
+every 15 s (`kubectl top`). Same script, steps, and stop rules; none triggered.
+
+| Rate (req/s) | Requests | Errors | p50    | p95    | p99    | API pods (HPA) |
+| ------------ | -------- | ------ | ------ | ------ | ------ | -------------- |
+| 10           | 600      | 0      | 3.0 ms | 4.8 ms | 8.9 ms | 1              |
+| 25           | 1,500    | 0      | 3.0 ms | 4.3 ms | 5.0 ms | 1              |
+| 50           | 3,000    | 0      | 2.6 ms | 3.7 ms | 4.0 ms | 1              |
+| 100          | 6,001    | 0      | 2.0 ms | 2.7 ms | 3.0 ms | 1              |
+| 200          | 12,001   | 0      | 1.4 ms | 2.1 ms | 2.3 ms | 1 → 2          |
+
+With P7-02's 250m request, the API scaled out only as the 200-a-second step ended (a second pod
+at 12:30:46 UTC), and back to one pod about 6 minutes later. The node peaked at 13% CPU.
+
+| Component          | Peak CPU | Peak memory |
+| ------------------ | -------- | ----------- |
+| API                | 339m     | 415 MiB     |
+| Grafana            | 41m      | 293 MiB     |
+| Loki               | 20m      | 137 MiB     |
+| Prometheus         | 14m      | 114 MiB     |
+| Alloy              | 51m      | 101 MiB     |
+| kube-state-metrics | 3m       | 18 MiB      |
+| PostgreSQL         | 63m      | 38 MiB      |
+| Redis              | 35m      | 11 MiB      |
+| cloudflared        | 7m       | 19 MiB      |
+
+Alloy moved most (6m to 51m CPU) because it ships every extra log line. No alert rule changed
+state during the run.
