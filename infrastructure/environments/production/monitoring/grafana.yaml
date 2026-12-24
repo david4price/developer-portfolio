@@ -29,9 +29,10 @@ admin:
 resources:
   requests:
     cpu: 25m
-    memory: 192Mi
+    # P9-07: 280 MiB typical, 293 MiB peak over 24 days.
+    memory: 320Mi
   limits:
-    memory: 384Mi
+    memory: 512Mi
 grafana.ini:
   analytics:
     reporting_enabled: false
