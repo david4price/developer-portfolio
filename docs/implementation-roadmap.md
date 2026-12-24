@@ -4,10 +4,10 @@ The single checklist for this project. Start here when you pick the work back up
 
 ## ▶ Resume Here
 
-_Last updated: 2026-12-04_
+_Last updated: 2026-12-24_
 
-**Current phase:** Phase 9, Observability (7/9: logs, metrics, Grafana, alerts, and the local
-stack done; next P9-07's capacity and failure checks, and P9-09's runbooks). Phases 1–4, 7, and 8 are complete: the site and API are public,
+**Current phase:** Phase 9, Observability (8/9: logs, metrics, Grafana, alerts, capacity
+and failure checks, and the local stack done; next P9-09's runbooks). Phases 1–4, 7, and 8 are complete: the site and API are public,
 hardened, autoscaled, backed up, measured, and proven to degrade gracefully, and a fresh clone
 runs with `pnpm bootstrap`. Still open: Phase 5's retrieval measurement (P5-10, then the
 conditional P5-11) waits for more projects, and Phase 6's P6-05 token rotation is due 2027-02-16.
@@ -16,6 +16,11 @@ P7-05 (TypeScript 7) is on the [watch list](#watch-list). Ready for new projects
 
 **Recently done**
 
+- **P9-07 done** (2026-12-24): 24 days of memory, CPU, and volume readings, a k6 run, and
+  Prometheus and Loki stop tests (only Monitoring broken paged). Grafana's memory goes to 320Mi
+  requested and 512Mi limit (it used 280–293 MiB against 192Mi), Alloy's request to 160Mi.
+  Found: a Loki outage loses logs, and Grafana doesn't retry a chat-bot send that fails on a
+  connection reset.
 - **P9-06 done** (2026-12-04): the quiet week (2026-11-26 to 12-03) sent nothing; two rules went
   Pending for a few minutes on 11-30 and cleared without paging. On 12-04 a power cut at the
   owner's home took the network down for about four minutes (the server stayed up): cluster DNS
@@ -313,12 +318,8 @@ P7-05 (TypeScript 7) is on the [watch list](#watch-list). Ready for new projects
 
 **Next up, in order**
 
-1. **P9-07** 🔒 Capacity and failure checks, now that P9-06 is done; **P9-09** (runbooks) can
-   run beside it.
-   - **Done 2026-12-04:** the k6 run and the Prometheus and Loki stop tests (see P9-07).
-   - **Left:** the end-of-week volume readings (2026-12-07; `du` on the host, because
-     `local-path` volumes report the node's filesystem), then requests and limits from the
-     week's memory and CPU, Grafana first.
+1. **P9-09** Documentation: runbooks per alert and "find a request by id", including P9-07's
+   two findings (a Loki outage loses logs; a chat-bot send that fails isn't retried).
 2. **P6-05** before 2027-02-16: rotate the Argo CD token. From 2027-02-02 the API warns in its
    logs and the owner's homelab chat bot reminds daily; update the bot's expiry date after
    rotating.
@@ -326,8 +327,7 @@ P7-05 (TypeScript 7) is on the [watch list](#watch-list). Ready for new projects
    **P5-11** only if P5-10 shows keyword search missing paraphrased questions.
 4. [Watch list](#watch-list): **P7-05** (TypeScript 7) once typescript-eslint supports it.
 
-**Branch in progress:** `docs/p9-07-readings`, local until the end-of-week readings (the owner's
-choice: one PR for P9-07's results). PRs #65 to #90 are merged.
+**Branch in progress:** none. PRs #65 to #90 are merged; P9-07's results go in one PR.
 A local, unpushed `feat/p5-10-retrieval-eval` holds a parked draft of P5-10's measurement (43
 questions and a test harness), for when real content exists.
 Open every PR against `main`.
@@ -815,7 +815,7 @@ Read-only inventory of the reference host. Findings:
       local.md, the `add-project` and `db-migration` skills, and the package rules describe the
       new layout. Done 2026-11-22.
 
-## Phase 9: Observability (7/9)
+## Phase 9: Observability (8/9)
 
 Keep logs, keep metric history, and alert the owner, with Grafana's open-source stack in a
 `monitoring` namespace ([ADR 0004](architecture/adr-0004-observability-stack.md),
@@ -977,28 +977,44 @@ Every 🔒 task states its change, impact, validation, and rollback before it is
         - **Grafana 13** retired the old receiver test endpoint (`410 Gone`); the replacement is
           `/apis/notifications.alerting.grafana.app/v1beta1/namespaces/default/receivers/<uid>/test`.
 
-- [ ] **P9-07** 🔒 Capacity and failure checks. _Needs:_ P9-06. _Done when:_ memory and disk are
+- [x] **P9-07** 🔒 Capacity and failure checks. _Needs:_ P9-06. _Done when:_ memory and disk are
       measured over a week and under a k6 run like P7-02's, requests and limits are set from the
       measurements, and stopping Loki or Prometheus leaves the site, API, and chat working (only
       monitoring degrades, and the "monitoring broken" alert fires).
-      In progress:
+      Done 2026-12-24 (measured 11-30 to 12-24; the planned week ran long):
 
       - **Measurement source live** (PR #85, 2026-11-30 13:06 UTC): the kubelet's
         `/metrics/resource` through one ClusterRole (`nodes/metrics`). The `kubelet-resource`
         target is up, series cover `portfolio` and `monitoring` only, and Prometheus's account
         can't use `nodes/proxy`, `exec`, or other namespaces' Secrets. The week of memory and
         CPU readings runs to 2026-12-07.
-      - **First memory readings (share of limit):** Grafana 69%, API 37%, Prometheus's config
-        reloader 35%. Grafana is the one to watch.
-      - **Volumes at the start** (`du` on the host, 2026-11-30):
+      - **Memory and CPU over 24 days** (kubelet, 2026-11-30 to 12-24, k6 run included):
 
-        | Volume                     | Used    | Size  |
-        | -------------------------- | ------- | ----- |
-        | Prometheus                 | 85 MB   | 5 GiB |
-        | PostgreSQL                 | 47 MB   | 2 GiB |
-        | Loki                       | 19 MB   | 5 GiB |
-        | Redis                      | 8.8 MB  | 1 GiB |
-        | Grafana                    | 1.8 MB  | 1 GiB |
+        | Container          | Memory typical | Memory peak | Request → set   | Limit → set     |
+        | ------------------ | -------------- | ----------- | --------------- | --------------- |
+        | Grafana            | 280 MiB        | 293 MiB     | 192Mi → 320Mi   | 384Mi → 512Mi   |
+        | Alloy              | 98 MiB         | 139 MiB     | 128Mi → 160Mi   | 256Mi (kept)    |
+        | Loki               | 98 MiB         | 185 MiB     | 256Mi (kept)    | 512Mi (kept)    |
+        | Prometheus         | 93 MiB         | 152 MiB     | 256Mi (kept)    | 512Mi (kept)    |
+        | kube-state-metrics | 21 MiB         | 27 MiB      | 64Mi (kept)     | 128Mi (kept)    |
+        | API                | 415 MiB        | 415 MiB     | 640Mi (kept)    | 1Gi (kept)      |
+
+        Grafana ran above its request all along, at 76% of its limit at peak; it's now at 57%.
+        The rest of `portfolio` stayed under a third of its limits. CPU stayed under every
+        request at the 99th percentile except Grafana's (29m against 25m) and Redis's (21m
+        against 25m at the 99th, 34m peak); both are kept, since CPU isn't limited.
+      - **Volumes** (`du` on the host; 24 days, 2026-11-30 to 12-24):
+
+        | Volume     | 11-30  | 12-24  | Size  |
+        | ---------- | ------ | ------ | ----- |
+        | Prometheus | 85 MB  | 442 MB | 5 GiB |
+        | Loki       | 19 MB  | 123 MB | 5 GiB |
+        | PostgreSQL | 47 MB  | 47 MB  | 2 GiB |
+        | Redis      | 8.8 MB | 21 MB  | 1 GiB |
+        | Grafana    | 1.8 MB | 1.9 MB | 1 GiB |
+
+        Prometheus grows about 15 MB a day and Loki about 4 MB, so at 30 days' retention they
+        level off near 0.5 GB and 0.15 GB, far inside their volumes.
 
       - **k6 run** (2026-12-04, [load testing](operations/load-testing.md#with-monitoring-p9-07)):
         P7-02's read path at 10–200 requests a second, no errors, p95 at most 4.8 ms, node at
@@ -1016,8 +1032,10 @@ Every 🔒 task states its change, impact, validation, and rollback before it is
         for 13:22–13:29. Accepted and documented
         ([logs](architecture/observability.md#logs)) rather than adding Alloy's experimental
         write-ahead log and a volume for it.
-      - **Still to do:** the end-of-week readings, then requests and limits from the
-        measurements.
+      - **Found:** Grafana sent the Loki test's "resolved" (13:35 UTC) once and gave up when
+        the chat bot's service reset the connection ("unrecoverable error after 1 attempts"), so it never
+        arrived: 1 failed of 5 notifications since 12-04. A firing page could be lost the same
+        way. For P9-09's runbook.
 
 - [x] **P9-08** Local stack. _Needs:_ P9-02. _Done when:_ an opt-in `compose.observability.yaml`
       runs the same images, dashboards, and rules against the local API (ports on `127.0.0.1`, the
