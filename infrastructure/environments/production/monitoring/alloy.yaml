@@ -61,7 +61,8 @@ alloy:
   resources:
     requests:
       cpu: 25m
-      memory: 128Mi
+      # P9-07: 98 MiB typical, 139 MiB peak over 24 days.
+      memory: 160Mi
     limits:
       memory: 256Mi
 image:

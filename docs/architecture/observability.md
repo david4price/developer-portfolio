@@ -2,7 +2,7 @@
 
 **Status: Proposed.** The plan for [ADR 0004](adr-0004-observability-stack.md). Each section
 becomes **Confirmed** when the Phase 9 task that builds it is done
-([roadmap](../implementation-roadmap.md#phase-9-observability-79)).
+([roadmap](../implementation-roadmap.md#phase-9-observability-89)).
 
 **Confirmed:**
 
@@ -15,11 +15,12 @@ becomes **Confirmed** when the Phase 9 task that builds it is done
     Prometheus alone.
   - **Grafana (P9-05):** on the tailnet with its dashboards.
   - **Alerts (P9-06):** provisioned, drilled, and quiet for a week; they page the owner.
+  - **Capacity (P9-07):** sized from 24 days of readings; stopping Prometheus or Loki leaves
+    the site, API, and chat working.
 - **In CI (P9-08):** the local Compose stack (`compose.observability.yaml`), never started on
   the reference host.
 
-**Proposed:** capacity and failure checks (P9-07), and the runbooks and final documentation
-(P9-09).
+**Proposed:** the runbooks and final documentation (P9-09).
 
 ## Shape
 
@@ -98,7 +99,7 @@ on purpose.
 ## Logs
 
 **Confirmed (P9-03, 2026-11-27):** live, validated, and a day of collected logs passed the privacy
-check ([roadmap](../implementation-roadmap.md#phase-9-observability-79)).
+check ([roadmap](../implementation-roadmap.md#phase-9-observability-89)).
 
 - **Collection:** one Alloy Deployment (not a DaemonSet) with `discovery.kubernetes` and
   `loki.source.kubernetes`. It reads logs through the API server, so it needs no root, no
@@ -118,11 +119,17 @@ check ([roadmap](../implementation-roadmap.md#phase-9-observability-79)).
   visitors' IPs, tokens, cookies, or chat text. The one client address was the operator's own
   tailnet device in Grafana's request log, which the owner signed off on as operator access. Loki is reachable only from Alloy, Grafana, Prometheus
   (which reads Loki's own metrics), and other Loki pods (itself, through its Services).
+- **Outages lose logs (P9-07, 2026-12-04):** Alloy keeps no copy on disk. While Loki is down it
+  retries each batch for a few minutes, then drops it ("final error sending batch, no retries
+  left, dropping data"). A 20-minute stop left no lines for its first 12 minutes and only some
+  for the rest. Accepted: logs here are for debugging, not records, and Monitoring broken pages
+  within 15 minutes. Alloy's write-ahead log would close the gap, but it's experimental and needs
+  its own volume.
 
 ## Metrics
 
 **Confirmed (P9-04, 2026-11-26):** live and validated
-([roadmap](../implementation-roadmap.md#phase-9-observability-79)).
+([roadmap](../implementation-roadmap.md#phase-9-observability-89)).
 
 - **Scrape path:** the chart gains `api.metrics.scrape.enabled`. When it is on, the API sets
   `API_METRICS_HOST` to `0.0.0.0` (no code change, since the setting is already a host string),
@@ -149,7 +156,8 @@ check ([roadmap](../implementation-roadmap.md#phase-9-observability-79)).
     still metrics only: `nodes/proxy`, which would also allow `exec` and logs, stays
     off-limits.
   - **No volume stats:** the kubelet's per-PVC stats report the node's whole filesystem for
-    `local-path` volumes, so they aren't scraped. Volume sizes are measured on the host.
+    `local-path` volumes, so they aren't scraped. Volume sizes are measured on the host with
+    `sudo sh -c 'du -sh /var/lib/rancher/k3s/storage/*'` (root expands the glob).
 - **Storage:** Prometheus server only (no Alertmanager, Pushgateway, or node-exporter), with
   `--storage.tsdb.retention.time=30d` and `retention.size=4GB` on a 5 GiB volume. That's
   roughly 300 series at a 30 s interval.
@@ -214,7 +222,7 @@ check ([roadmap](../implementation-roadmap.md#phase-9-observability-79)).
 
 **Confirmed (P9-05, 2026-11-27):** access, the admin password, storage, data sources, and
 dashboards are validated on the tailnet; following a 5xx to its log lines is proven in CI
-([roadmap](../implementation-roadmap.md#phase-9-observability-79)). Alert rules: see
+([roadmap](../implementation-roadmap.md#phase-9-observability-89)). Alert rules: see
 [Alerts](#alerts).
 
 - **Access:** a ClusterIP Service only, published on the tailnet with `tailscale serve` on HTTPS
@@ -341,18 +349,23 @@ digests, which `pnpm helm:check` enforces) beside `compose.full.yaml`
 
 ## Capacity
 
-Requests as set in P9-02, to be confirmed in P9-07:
+**Confirmed (P9-07, 2026-12-24):** requests as set in P9-02, with Grafana's and Alloy's memory
+raised from 24 days of readings (Grafana had run at 280–293 MiB against a 192Mi request):
 
 | Pod                | CPU | Memory request | Memory limit |
 | ------------------ | --- | -------------- | ------------ |
 | Loki               | 50m | 256Mi          | 512Mi        |
 | Prometheus         | 55m | 272Mi          | 544Mi        |
-| Grafana            | 25m | 192Mi          | 384Mi        |
-| Alloy              | 25m | 128Mi          | 256Mi        |
+| Grafana            | 25m | 320Mi          | 512Mi        |
+| Alloy              | 25m | 160Mi          | 256Mi        |
 | kube-state-metrics | 10m | 64Mi           | 128Mi        |
 
 Prometheus's figures include its config reloader (5m, 16Mi, limit 32Mi).
 
-That's about 900 MiB requested and 1.8 GiB at most, on a node with roughly 24 GiB available.
+That's about 1.05 GiB requested and 1.9 GiB at most, on a node with roughly 24 GiB available.
 Loki sets `GOMEMLIMIT` to 85% of its limit. Disk: two 5 GiB `local-path` volumes (Loki,
 Prometheus) and 1 GiB for Grafana.
+
+Peaks during P9-07's k6 run (2026-12-04, up to 200 API requests a second), all well inside the
+limits: Grafana 41m and 293 MiB, Loki 20m and 137 MiB, Prometheus 14m and 114 MiB, Alloy 51m and
+101 MiB, kube-state-metrics 3m and 18 MiB.
